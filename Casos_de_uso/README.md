@@ -102,7 +102,8 @@ Casos_de_uso/
       ├─ DoctorAccessTests.cs      ← CP-08 (CU-04)
       ├─ MedicinesTests.cs         ← CP-09 (soporte)
       ├─ AuditTests.cs             ← CP-10 (soporte)
-      └─ DefectosTests.cs          ← BUG-001..004 (reporte QA · fallan a propósito)
+      ├─ DefectosTests.cs          ← BUG-001..004 (reporte QA · fallan a propósito)
+      └─ SeguridadTests.cs         ← VULN-001..003 (vulnerabilidades · fallan a propósito)
 ```
 
 ---
@@ -278,7 +279,27 @@ El detalle completo (pasos, esperado vs. obtenido y evidencia) está en `CASOS_D
 
 ---
 
-## 10. Notas y limitaciones
+## 10. Análisis de vulnerabilidades (seguridad)
+
+Se intentó **romper HAMPIQ** desde la óptica de seguridad. Las pruebas (categoría **`Seguridad`**, `Tests/SeguridadTests.cs`) afirman el comportamiento **seguro esperado** y por tanto **fallan a propósito** mientras la vulnerabilidad exista.
+
+| Vuln | Severidad | Tipo | Descripción | Prueba |
+|------|-----------|------|-------------|--------|
+| **VULN-001** | 🟠 Media | Enumeración | El registro revela si un DNI ya tiene cuenta («Ya existe una cuenta»), permitiendo enumerar usuarios. | `VULN001_EnumeracionDeCuentasEnRegistro` |
+| **VULN-002** | 🟠 Media | Sesión / XSS | El JWT se guarda en `localStorage`, legible por JavaScript (no HttpOnly) → robable ante un XSS. | `VULN002_TokenDeSesionAccesiblePorJavaScript` |
+| **VULN-003** | 🔴 Alta (prod) | Control de acceso | La landing permite iniciar sesión como **Administrador** con un clic, sin credenciales (credenciales demo embebidas). | `VULN003_AccesoAdminSinCredenciales` |
+
+Hallazgos documentados: **VULN-004** (política de contraseñas débil, solo longitud), **VULN-005** (posible doble uso de token por condición de carrera, latente en PostgreSQL) y **VULN-006** (rate-limit en memoria por proceso, eludible con varios workers).
+
+> **Contexto honesto:** el backend ya fue endurecido antes (RBAC, aislamiento entre pacientes/IDOR, inyección SQL, validación de JWT, cabeceras de seguridad, tokens con CSPRNG); estos son los hallazgos que **sobreviven** a ese endurecimiento. Se revisaron y descartaron falsos positivos: `buyUrl` codifica con `encodeURIComponent` (sin XSS/redirect) y CORS usa orígenes específicos (sin comodín).
+
+**Ejecutar solo el análisis de seguridad:** `dotnet test --filter "TestCategory=Seguridad"` (los 3 fallan = 3 vulnerabilidades reproducidas).
+
+Estado global de la batería: **20 pruebas — 13 en verde (funcionales) + 7 en rojo por diseño (4 defectos + 3 vulnerabilidades)**.
+
+---
+
+## 11. Notas y limitaciones
 - HAMPIQ usa **datos de demostración (mock)**; las credenciales y los datos vitales son fijos de la semilla del backend.
 - Cada ejecución de CP-02 genera un token nuevo (se acumulan en la BD SQLite local; no afecta a las pruebas).
 - Las pruebas corren de forma **secuencial**. Para ejecutarlas en paralelo (como en el Lab 2) se puede añadir `[Parallelizable(ParallelScope.Fixtures)]`; dado que comparten la misma cuenta de paciente, lo dejamos secuencial para máxima estabilidad.

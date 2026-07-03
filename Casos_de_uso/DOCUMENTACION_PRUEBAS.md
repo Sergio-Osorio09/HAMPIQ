@@ -376,3 +376,53 @@ Se usó Selenium para **cazar errores** en HAMPIQ. Estas pruebas (categoría **`
 
 - **BUG-005 (Baja · Datos):** «Mi perfil» muestra correo, teléfono y dirección hardcodeados en el cliente; no reflejan la cuenta real.
 - **BUG-006 (Baja · Seguridad/UX):** la creación de tokens no tiene límite de tasa ni confirmación: un paciente puede generar tokens ilimitados (`POST /api/tokens` sin rate-limit).
+
+---
+
+# Análisis de vulnerabilidades (seguridad) — `Tests/SeguridadTests.cs`
+
+Intento de **romper HAMPIQ**. Cada prueba afirma el comportamiento **seguro esperado** y **falla mientras la vulnerabilidad exista** (categoría **`Seguridad`**; `dotnet test --filter "TestCategory=Seguridad"`).
+
+| Vuln | Severidad | Tipo | Prueba (falla = reproducida) |
+|------|-----------|------|------------------------------|
+| VULN-001 | 🟠 Media | Enumeración | `VULN001_EnumeracionDeCuentasEnRegistro` |
+| VULN-002 | 🟠 Media | Sesión / XSS | `VULN002_TokenDeSesionAccesiblePorJavaScript` |
+| VULN-003 | 🔴 Alta (prod) | Control de acceso | `VULN003_AccesoAdminSinCredenciales` |
+
+## VULN-001 · Enumeración de cuentas mediante el registro (Media)
+
+**Descripción.** El registro responde «Ya existe una cuenta asociada a este DNI» cuando el DNI ya está registrado, permitiendo enumerar usuarios. El login sí está protegido contra enumeración; el registro no.
+
+**Pasos.** (1) «Crear cuenta» → validar DNI existente `45872136`. (2) Completar correo/teléfono/contraseña. (3) «Crear cuenta». (4) Leer el error.
+
+**Esperado:** mensaje genérico. **Obtenido:** «Ya existe una cuenta asociada a este DNI. Inicia sesión.»
+
+![VULN-001](Evidencias/VULN-001-enumeracion-registro.png)
+
+## VULN-002 · Token de sesión en localStorage, no HttpOnly (Media)
+
+**Descripción.** El JWT se guarda en `localStorage` (legible por JS). Ante un XSS, el token es robable y la sesión suplantable 8 h (sin revocación, ver BUG-001). Lo seguro: cookie HttpOnly + SameSite.
+
+**Pasos.** (1) Login `45872136/hampiq123`. (2) `localStorage.getItem('hampiq_token')` desde JS.
+
+**Esperado:** null (cookie HttpOnly). **Obtenido:** el JWT completo (`eyJhbGci…`), legible por cualquier script.
+
+![VULN-002](Evidencias/VULN-002-token-en-localstorage.png)
+
+## VULN-003 · Acceso de administrador con un clic, sin credenciales (Alta en producción)
+
+**Descripción.** Los botones de «acceso rápido» de la landing inician sesión como Administrador/Médico/Paciente sin pedir credenciales (creds demo embebidas en el cliente). En producción, cualquier visitante tendría acceso de administrador.
+
+**Pasos.** (1) Abrir la landing (sin sesión). (2) Pulsar «⚙️ Administrador». (3) Observar la pantalla.
+
+**Esperado:** no se accede a un panel privilegiado sin autenticarse. **Obtenido:** se abre el «Panel general» de administrador sin credenciales.
+
+![VULN-003](Evidencias/VULN-003-admin-sin-credenciales.png)
+
+## Hallazgos de seguridad adicionales (documentados)
+
+- **VULN-004 (Media · Autenticación):** política de contraseñas débil — solo longitud ≥ 8; se aceptan «12345678» o «password».
+- **VULN-005 (Baja · Concurrencia):** posible doble uso de token de un solo uso por condición de carrera (decremento no atómico); mitigado por la serialización de SQLite, latente en PostgreSQL.
+- **VULN-006 (Baja · Rate limiting):** el límite de tasa es en memoria por proceso; con varios workers se elude. Debe centralizarse (Redis).
+
+> **Descartados como falsos positivos** (revisados y correctos): `buyUrl` codifica con `encodeURIComponent`; CORS usa orígenes específicos; el secreto JWT no es fijo; el token demo `HMPQ-7K2D-9F4X` sí existe en el seed.

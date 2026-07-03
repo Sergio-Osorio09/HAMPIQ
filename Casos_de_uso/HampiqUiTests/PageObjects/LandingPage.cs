@@ -27,4 +27,14 @@ public class LandingPage : BasePage
         Click(Tid("landing-register"));
         return new RegisterPage(Driver, WaitSeconds);
     }
+
+    /// <summary>
+    /// Pulsa el botón de acceso rápido «⚙️ Administrador» de la landing (demo), que
+    /// inicia sesión como administrador SIN pedir credenciales.
+    /// </summary>
+    public AdminPanelPage AccesoRapidoAdmin()
+    {
+        Click(Tid("landing-quick-admin"));
+        return new AdminPanelPage(Driver, WaitSeconds);
+    }
 }

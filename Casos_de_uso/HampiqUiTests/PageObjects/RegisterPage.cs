@@ -42,5 +42,15 @@ public class RegisterPage : BasePage
 
     public string ObtenerNombres() => WaitVisible(Tid("reg-nombres")).Text.Trim();
 
+    /// <summary>Completa correo, teléfono y contraseña y pulsa «Crear cuenta».</summary>
+    public RegisterPage CompletarYCrearCuenta(string correo, string telefono, string password)
+    {
+        Type(Tid("reg-correo"), correo);
+        Type(Tid("reg-telefono"), telefono);
+        Type(Tid("reg-password"), password);
+        Click(Tid("reg-crear"));
+        return this;
+    }
+
     public string ObtenerError() => WaitVisible(Tid("reg-error")).Text.Trim();
 }

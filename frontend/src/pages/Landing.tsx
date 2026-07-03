@@ -74,7 +74,7 @@ export function Landing() {
             <button onClick={quickPaciente} style={s('border:1px solid #2c463f;background:#16302c;color:#dff0ed;font-size:13.5px;font-weight:600;padding:10px 16px;border-radius:10px;cursor:pointer;display:flex;align-items:center;gap:8px;')}>👤 Paciente</button>
             <button onClick={quickMedico} style={s('border:1px solid #2c463f;background:#16302c;color:#dff0ed;font-size:13.5px;font-weight:600;padding:10px 16px;border-radius:10px;cursor:pointer;display:flex;align-items:center;gap:8px;')}>🩺 Médico</button>
             <button data-testid="landing-emergency" onClick={goEmergency} style={s('border:1px solid #5a2b30;background:#3a1a1e;color:#ffd9dd;font-size:13.5px;font-weight:600;padding:10px 16px;border-radius:10px;cursor:pointer;display:flex;align-items:center;gap:8px;')}>🚑 Emergencia</button>
-            <button onClick={quickAdmin} style={s('border:1px solid #2c463f;background:#16302c;color:#dff0ed;font-size:13.5px;font-weight:600;padding:10px 16px;border-radius:10px;cursor:pointer;display:flex;align-items:center;gap:8px;')}>⚙️ Administrador</button>
+            <button data-testid="landing-quick-admin" onClick={quickAdmin} style={s('border:1px solid #2c463f;background:#16302c;color:#dff0ed;font-size:13.5px;font-weight:600;padding:10px 16px;border-radius:10px;cursor:pointer;display:flex;align-items:center;gap:8px;')}>⚙️ Administrador</button>
           </div>
         </div>
       </div>

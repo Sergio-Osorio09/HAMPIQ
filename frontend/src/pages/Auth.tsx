@@ -66,12 +66,12 @@ export function Auth() {
                   </div>
 
                   <label style={s('display:block;font-size:13px;font-weight:600;margin-bottom:7px;')}>Correo electrónico</label>
-                  <Box as="input" value={reg.correo} onChange={(e) => setReg('correo', e.target.value)} type="email" placeholder="tu@correo.com" css={FIELD + 'margin-bottom:14px;'} focus={FOCUS} />
+                  <Box as="input" data-testid="reg-correo" value={reg.correo} onChange={(e) => setReg('correo', e.target.value)} type="email" placeholder="tu@correo.com" css={FIELD + 'margin-bottom:14px;'} focus={FOCUS} />
                   <label style={s('display:block;font-size:13px;font-weight:600;margin-bottom:7px;')}>Teléfono</label>
-                  <Box as="input" value={reg.telefono} onChange={(e) => setReg('telefono', e.target.value)} inputMode="tel" placeholder="9XX XXX XXX" css={FIELD + 'margin-bottom:14px;'} focus={FOCUS} />
+                  <Box as="input" data-testid="reg-telefono" value={reg.telefono} onChange={(e) => setReg('telefono', e.target.value)} inputMode="tel" placeholder="9XX XXX XXX" css={FIELD + 'margin-bottom:14px;'} focus={FOCUS} />
                   <label style={s('display:block;font-size:13px;font-weight:600;margin-bottom:7px;')}>Contraseña</label>
-                  <Box as="input" value={reg.password} onChange={(e) => setReg('password', e.target.value)} type="password" placeholder="Mínimo 8 caracteres" css={FIELD + 'margin-bottom:18px;'} focus={FOCUS} />
-                  <button onClick={crearCuenta} style={s('width:100%;border:none;background:#0d7d74;color:#fff;font-size:15.5px;font-weight:700;padding:14px;border-radius:11px;cursor:pointer;box-shadow:0 12px 24px -10px #0d7d74cc;')}>Crear cuenta</button>
+                  <Box as="input" data-testid="reg-password" value={reg.password} onChange={(e) => setReg('password', e.target.value)} type="password" placeholder="Mínimo 8 caracteres" css={FIELD + 'margin-bottom:18px;'} focus={FOCUS} />
+                  <button data-testid="reg-crear" onClick={crearCuenta} style={s('width:100%;border:none;background:#0d7d74;color:#fff;font-size:15.5px;font-weight:700;padding:14px;border-radius:11px;cursor:pointer;box-shadow:0 12px 24px -10px #0d7d74cc;')}>Crear cuenta</button>
                 </div>
               )}
 
