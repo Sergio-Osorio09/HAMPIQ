@@ -318,3 +318,61 @@ Se automatizaron **10 casos de prueba** de HAMPIQ (los flujos más importantes, 
 
 Para el detalle de herramientas, estructura del proyecto y configuración, ver [README.md](README.md).
 El documento formal de casos de prueba y evidencia está en **`CASOS_DE_PRUEBA_Grupo5.docx`**.
+
+---
+
+# Reporte de defectos (QA) — `Tests/DefectosTests.cs`
+
+Se usó Selenium para **cazar errores** en HAMPIQ. Estas pruebas (categoría **`Defectos`**) afirman el comportamiento **correcto esperado**, así que **fallan mientras el defecto exista**: una prueba en rojo aquí = un bug reproducido. Se ejecutan aparte con `dotnet test --filter "TestCategory=Defectos"`.
+
+| Bug | Severidad | Tipo | Prueba (falla = reproducido) |
+|-----|-----------|------|------------------------------|
+| BUG-001 | 🔴 Alta | Seguridad | `BUG001_LogoutNoInvalidaElTokenEnElServidor` |
+| BUG-002 | 🟠 Media | Funcional | `BUG002_RegistroConservaIdentidadAlCambiarDni` |
+| BUG-003 | 🟠 Media | Seguridad | `BUG003_MfaEsCosmetico` |
+| BUG-004 | 🟠 Media | UI/Funcional | `BUG004_BotonCambiarContrasenaSinFuncionalidad` |
+
+## BUG-001 · El cierre de sesión no invalida el token en el servidor (Alta · Seguridad)
+
+**Descripción.** No hay endpoint de logout; «Cerrar sesión» solo borra el token del navegador, pero el JWT sigue válido en el servidor (8 h). Un token capturado antes de cerrar sesión sigue autorizando la API.
+
+**Pasos.** (1) Login `45872136/hampiq123`. (2) Capturar `localStorage['hampiq_token']`. (3) Cerrar sesión. (4) `GET /api/me` con `Authorization: Bearer <token>`.
+
+**Esperado:** HTTP 401. **Obtenido:** **HTTP 200** (sesión no invalidada).
+
+![BUG-001](Evidencias/BUG-001-logout-token-valido.png)
+
+## BUG-002 · El registro conserva la identidad al cambiar el DNI (Media · Funcional)
+
+**Descripción.** Tras validar un DNI en RENIEC, editar el DNI sin re-validar deja el panel «IDENTIDAD VERIFICADA» con el nombre anterior: incoherencia entre DNI e identidad.
+
+**Pasos.** (1) «Crear cuenta» → validar `08456712` (Pedro Antonio Huamán Soto). (2) Cambiar el DNI a `70112233` sin validar. (3) Leer el panel.
+
+**Esperado:** el panel se resetea. **Obtenido:** sigue mostrando «Pedro Antonio» con el DNI 70112233.
+
+![BUG-002](Evidencias/BUG-002-identidad-stale.png)
+
+## BUG-003 · La verificación en dos pasos (MFA) es cosmética (Media · Seguridad)
+
+**Descripción.** El toggle de MFA solo cambia estado visual: no persiste ni llega al servidor, y no hay segundo factor. Activarlo no añade verificación en el siguiente login.
+
+**Pasos.** (1) Login → «Mi perfil». (2) Activar MFA. (3) Cerrar sesión y volver a iniciar sesión. (4) ¿Segundo factor?
+
+**Esperado:** se exige un segundo factor. **Obtenido:** entra directo al panel; MFA no tiene efecto.
+
+![BUG-003](Evidencias/BUG-003-mfa-sin-segundo-factor.png)
+
+## BUG-004 · Botones sin funcionalidad en «Mi perfil» (Media · UI/Funcional)
+
+**Descripción.** «Cambiar contraseña», «Descargar mi historial», «Gestionar consentimientos», «Configurar modo emergencia» y «Desactivar cuenta» no tienen manejador: no hacen nada al pulsarlos.
+
+**Pasos.** (1) Login → «Mi perfil». (2) Guardar el HTML de la página. (3) Pulsar «Cambiar contraseña». (4) Comparar el HTML.
+
+**Esperado:** abre un formulario/modal o navega. **Obtenido:** la página queda idéntica (botón inerte).
+
+![BUG-004](Evidencias/BUG-004-boton-muerto.png)
+
+## Hallazgos adicionales (documentados, sin automatizar)
+
+- **BUG-005 (Baja · Datos):** «Mi perfil» muestra correo, teléfono y dirección hardcodeados en el cliente; no reflejan la cuenta real.
+- **BUG-006 (Baja · Seguridad/UX):** la creación de tokens no tiene límite de tasa ni confirmación: un paciente puede generar tokens ilimitados (`POST /api/tokens` sin rate-limit).

@@ -35,4 +35,17 @@ public class PatientDashboardPage : BasePage
         Click(Tid("nav-audit"));
         return new AuditPage(Driver, WaitSeconds);
     }
+
+    public ProfilePage IrAPerfil()
+    {
+        Click(Tid("nav-profile"));
+        return new ProfilePage(Driver, WaitSeconds);
+    }
+
+    /// <summary>Cierra la sesión del paciente y vuelve a la landing.</summary>
+    public LandingPage CerrarSesion()
+    {
+        Click(Tid("logout"));
+        return new LandingPage(Driver, WaitSeconds);
+    }
 }

@@ -26,8 +26,17 @@ public sealed class UiTestContext : IDisposable
         Driver = WebDriverFactory.Create(settings);
         Driver.Manage().Window.Maximize();
         Driver.Manage().Timeouts().ImplicitWait = TimeSpan.Zero;
+        Driver.Manage().Timeouts().AsynchronousJavaScript = TimeSpan.FromSeconds(settings.WaitTimeoutSeconds);
         Driver.Navigate().GoToUrl(settings.BaseUrl);
     }
+
+    /// <summary>Ejecuta JavaScript síncrono en la página (para inspección/evidencia).</summary>
+    public object? EjecutarJs(string script, params object[] args)
+        => ((IJavaScriptExecutor)Driver).ExecuteScript(script, args);
+
+    /// <summary>Ejecuta JavaScript asíncrono; el script llama al callback final con el resultado.</summary>
+    public object? EjecutarJsAsync(string script, params object[] args)
+        => ((IJavaScriptExecutor)Driver).ExecuteAsyncScript(script, args);
 
     /// <summary>
     /// Guarda una captura de pantalla como evidencia. Solo actúa si la variable de

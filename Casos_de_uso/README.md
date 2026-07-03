@@ -91,7 +91,8 @@ Casos_de_uso/
    │  ├─ LoginPage.cs              DoctorHomePage.cs   AdminPanelPage.cs
    │  ├─ PatientDashboardPage.cs   DoctorAccessPage.cs
    │  ├─ SharePage.cs              MedicinesPage.cs    AuditPage.cs
-   │  └─ EmergencyPage.cs
+   │  ├─ EmergencyPage.cs          ProfilePage.cs
+   │  └─ ...
    └─ Tests/
       ├─ LoginTests.cs             ← CP-01 (CU-02)
       ├─ ShareTokenTests.cs        ← CP-02, CP-07 (CU-03)
@@ -100,7 +101,8 @@ Casos_de_uso/
       ├─ LoginRolesTests.cs        ← CP-05, CP-06 (CU-02)
       ├─ DoctorAccessTests.cs      ← CP-08 (CU-04)
       ├─ MedicinesTests.cs         ← CP-09 (soporte)
-      └─ AuditTests.cs             ← CP-10 (soporte)
+      ├─ AuditTests.cs             ← CP-10 (soporte)
+      └─ DefectosTests.cs          ← BUG-001..004 (reporte QA · fallan a propósito)
 ```
 
 ---
@@ -257,7 +259,26 @@ Las capturas de evidencia se guardan en `Evidencias/` (se generan automáticamen
 
 ---
 
-## 9. Notas y limitaciones
+## 9. Defectos encontrados (QA)
+
+Además de verificar los flujos correctos, se usó Selenium como **herramienta de caza de errores**. Estas pruebas (categoría **`Defectos`**, archivo `Tests/DefectosTests.cs`) afirman el comportamiento **correcto esperado**, por lo que **fallan a propósito** mientras el defecto exista: en el Explorador de pruebas salen en **rojo**, y cada rojo = un bug reproducido. Los 13 casos funcionales siguen en verde.
+
+| Bug | Severidad | Tipo | Descripción | Prueba |
+|-----|-----------|------|-------------|--------|
+| **BUG-001** | 🔴 Alta | Seguridad | El cierre de sesión no invalida el token: tras «Cerrar sesión», el JWT anterior sigue autorizando `/api/me` (200 en vez de 401). | `BUG001_LogoutNoInvalidaElTokenEnElServidor` |
+| **BUG-002** | 🟠 Media | Funcional | Registro: al cambiar el DNI tras validarlo, el panel «IDENTIDAD VERIFICADA» sigue mostrando la identidad anterior. | `BUG002_RegistroConservaIdentidadAlCambiarDni` |
+| **BUG-003** | 🟠 Media | Seguridad | La verificación en dos pasos (MFA) es cosmética: activarla no exige un segundo factor en el siguiente login. | `BUG003_MfaEsCosmetico` |
+| **BUG-004** | 🟠 Media | UI/Funcional | Botones sin funcionalidad en «Mi perfil» (Cambiar contraseña, Descargar historial, Desactivar cuenta…): no hacen nada al pulsarlos. | `BUG004_BotonCambiarContrasenaSinFuncionalidad` |
+
+Hallazgos adicionales documentados (sin automatizar): **BUG-005** (datos de perfil hardcodeados) y **BUG-006** (generación de tokens sin límite de tasa).
+
+**Ejecutar solo la caza de errores:** `dotnet test --filter "TestCategory=Defectos"` (los 4 fallan = 4 bugs reproducidos). Para excluirlos y correr solo lo verde: `dotnet test --filter "TestCategory!=Defectos"`.
+
+El detalle completo (pasos, esperado vs. obtenido y evidencia) está en `CASOS_DE_PRUEBA_Grupo5.docx` (Parte 3) y en [`DOCUMENTACION_PRUEBAS.md`](DOCUMENTACION_PRUEBAS.md).
+
+---
+
+## 10. Notas y limitaciones
 - HAMPIQ usa **datos de demostración (mock)**; las credenciales y los datos vitales son fijos de la semilla del backend.
 - Cada ejecución de CP-02 genera un token nuevo (se acumulan en la BD SQLite local; no afecta a las pruebas).
 - Las pruebas corren de forma **secuencial**. Para ejecutarlas en paralelo (como en el Lab 2) se puede añadir `[Parallelizable(ParallelScope.Fixtures)]`; dado que comparten la misma cuenta de paciente, lo dejamos secuencial para máxima estabilidad.

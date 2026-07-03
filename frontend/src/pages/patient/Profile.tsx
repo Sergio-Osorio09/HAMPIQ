@@ -11,7 +11,7 @@ export function Profile() {
   const enfermedadesStr = vitals.enfermedades.join(', ')
 
   return (
-    <div style={s('animation:hq-fade .35s ease both;max-width:820px;')}>
+    <div data-testid="patient-profile" style={s('animation:hq-fade .35s ease both;max-width:820px;')}>
       <h1 style={s('font-size:30px;font-weight:800;letter-spacing:-.025em;margin:0 0 6px;')}>Mi perfil</h1>
       <p style={s('font-size:14.5px;color:#516160;margin:0 0 24px;')}>Gestiona tu identidad, tus datos médicos base, tu seguridad y tus preferencias.</p>
 
@@ -40,10 +40,10 @@ export function Profile() {
         <div style={s('background:#fff;border:1px solid #eaeeed;border-radius:18px;padding:22px;box-shadow:0 1px 2px rgba(15,33,31,.03);')}>
           <div style={s('font-size:12.5px;font-weight:700;letter-spacing:.04em;color:#0f211f;margin-bottom:16px;')}>🔒 SEGURIDAD</div>
           <div style={s('display:flex;flex-direction:column;gap:8px;')}>
-            <button style={s('display:flex;align-items:center;justify-content:space-between;width:100%;border:1px solid #eaeeed;background:#fbfcfc;border-radius:11px;padding:13px 15px;cursor:pointer;font-size:13.5px;font-weight:600;color:#0f211f;')}>Cambiar contraseña <span style={s('color:#8a9a98;')}>→</span></button>
+            <button data-testid="profile-change-password" style={s('display:flex;align-items:center;justify-content:space-between;width:100%;border:1px solid #eaeeed;background:#fbfcfc;border-radius:11px;padding:13px 15px;cursor:pointer;font-size:13.5px;font-weight:600;color:#0f211f;')}>Cambiar contraseña <span style={s('color:#8a9a98;')}>→</span></button>
             <div style={s('display:flex;align-items:center;justify-content:space-between;border:1px solid #eaeeed;border-radius:11px;padding:13px 15px;')}>
               <div><div style={s('font-size:13.5px;font-weight:600;')}>Verificación en dos pasos</div><div style={s('font-size:11.5px;color:#8a9a98;')}>Código adicional al iniciar sesión</div></div>
-              <Toggle on={profile.mfa} onClick={() => toggleProfile('mfa')} />
+              <Toggle on={profile.mfa} onClick={() => toggleProfile('mfa')} testId="profile-mfa-toggle" />
             </div>
             <button onClick={() => pgo('audit')} style={s('display:flex;align-items:center;justify-content:space-between;width:100%;border:1px solid #eaeeed;background:#fbfcfc;border-radius:11px;padding:13px 15px;cursor:pointer;font-size:13.5px;font-weight:600;color:#0f211f;')}>Sesiones y dispositivos <span style={s('color:#8a9a98;')}>→</span></button>
           </div>

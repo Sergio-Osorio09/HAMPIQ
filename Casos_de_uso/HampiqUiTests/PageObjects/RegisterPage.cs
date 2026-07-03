@@ -17,6 +17,23 @@ public class RegisterPage : BasePage
         return this;
     }
 
+    /// <summary>
+    /// Cambia el valor del campo DNI SIN pulsar «Validar» (para probar el reseteo del panel).
+    /// Usa el setter nativo + evento «input» para que el input controlado de React registre el
+    /// cambio (Clear()/SendKeys no siempre lo propaga en inputs con maxLength ya lleno).
+    /// </summary>
+    public RegisterPage EscribirDni(string dni)
+    {
+        var input = WaitVisible(Tid("reg-dni"));
+        ((IJavaScriptExecutor)Driver).ExecuteScript(
+            "const el = arguments[0], v = arguments[1];" +
+            "const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;" +
+            "setter.call(el, v);" +
+            "el.dispatchEvent(new Event('input', { bubbles: true }));",
+            input, dni);
+        return this;
+    }
+
     public bool IdentidadVerificada()
     {
         try { return WaitVisible(Tid("reg-verified")).Displayed; }
