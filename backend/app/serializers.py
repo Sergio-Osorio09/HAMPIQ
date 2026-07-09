@@ -3,7 +3,11 @@ from .util import to_ms
 
 
 def user_out(u: models.User) -> dict:
-    return {"dni": u.dni, "role": u.role, "nombres": u.nombres, "apellidos": u.apellidos, "extra": u.extra}
+    return {
+        "dni": u.dni, "role": u.role, "nombres": u.nombres, "apellidos": u.apellidos, "extra": u.extra,
+        "correo": u.correo, "telefono": u.telefono, "direccion": u.direccion,
+        "mfaEnabled": bool(u.mfa_enabled),
+    }
 
 
 def token_out(t: models.Token) -> dict:

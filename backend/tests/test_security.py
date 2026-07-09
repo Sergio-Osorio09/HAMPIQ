@@ -121,12 +121,15 @@ def test_rbac_admin_no_emite_clinico_sin_rol_medico(client):
 # 4. Aislamiento entre pacientes (IDOR / multi-tenant)
 # --------------------------------------------------------------------------- #
 def _patient_b(client):
-    """Registra (o inicia sesión) un segundo paciente real (DNI 70112233)."""
+    """Registra (o inicia sesión) un segundo paciente real (DNI 70112233).
+
+    El registro es anti-enumeración: si el DNI ya tiene cuenta responde un error
+    genérico (no 409 «ya existe»), así que si el registro no devuelve 200 asumimos
+    que ya está creado e iniciamos sesión con la contraseña conocida."""
     body = {"dni": "70112233", "correo": "lucia@correo.com", "telefono": "987654321", "password": "claveSegura9"}
     r = client.post("/api/auth/register", json=body)
-    if r.status_code == 409:
+    if r.status_code != 200:
         return _login(client, "70112233", "claveSegura9")
-    assert r.status_code == 200, r.text
     return r.json()["token"]
 
 

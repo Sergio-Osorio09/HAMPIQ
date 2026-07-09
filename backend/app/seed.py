@@ -13,10 +13,14 @@ def seed_if_empty(db: Session) -> None:
     if db.query(models.User).first():
         return
 
+    # Paciente semilla Juan: perfil con correo/teléfono/dirección (antes hardcodeados en el front).
+    juan_profile = {"correo": "juan.perez@correo.com", "telefono": "+51 998 123 456",
+                    "direccion": "Av. Brasil 1234, Magdalena del Mar, Lima"}
     for u in data.USERS:
+        prof = juan_profile if u["dni"] == data.PATIENT_DNI else {}
         db.add(models.User(
             dni=u["dni"], password_hash=hash_password(u["password"]), role=u["role"],
-            nombres=u["nombres"], apellidos=u["apellidos"], extra=u["extra"],
+            nombres=u["nombres"], apellidos=u["apellidos"], extra=u["extra"], **prof,
         ))
 
     for dni, r in data.RENIEC.items():
@@ -70,5 +74,33 @@ def seed_if_empty(db: Session) -> None:
     for ts, actor, rol, accion, ref, ip, disp in audits:
         db.add(models.AuditEntry(ts=ts, patient_dni=data.PATIENT_DNI, actor=actor, rol=rol,
                                  accion=accion, ref=ref, ip=ip, disp=disp))
+
+    # ---- Pacientes adicionales (multi-paciente): cuenta + vitales + historial + token ----
+    for p in data.EXTRA_PATIENTS:
+        u = p["user"]
+        pdni = u["dni"]
+        db.add(models.User(
+            dni=pdni, password_hash=hash_password(u["password"]), role="paciente",
+            nombres=u["nombres"], apellidos=u["apellidos"], extra=u["extra"],
+            correo=u.get("correo"), telefono=u.get("telefono"), direccion=u.get("direccion"),
+        ))
+        pv = p["vitals"]
+        db.add(models.Vitals(
+            patient_dni=pdni, sangre=pv["sangre"], alergias=pv["alergias"], enfermedades=pv["enfermedades"],
+            medicacion=pv["medicacion"], contacto=pv["contacto"], emergency_code=f"EMG-{secrets.token_hex(4).upper()}",
+        ))
+        for i, e in enumerate(p["history"]):
+            db.add(models.ClinicalEvent(
+                id=e["id"], patient_dni=pdni, ts=e["ts"], tipo=e["tipo"], titulo=e["titulo"], medico=e["medico"],
+                colegiatura=e["colegiatura"], especialidad=e["especialidad"], estab=e["estab"], sev=e["sev"],
+                motivo=e["motivo"], diagnostico=e["diagnostico"], examen=e["examen"], signos=e["signos"],
+                medicamentos=e["medicamentos"], indicaciones=e["indicaciones"], estudios=e["estudios"],
+                nuevo=False, created_ts=base - i,
+            ))
+        tk = p["token"]
+        db.add(models.Token(
+            code=tk["code"], patient_dni=pdni, created_at=now, expires_at=now + timedelta(minutes=tk["duration_min"]),
+            duration_min=tk["duration_min"], uses=tk["uses"], uses_left=tk["uses_left"], status=tk["status"], medico="—",
+        ))
 
     db.commit()

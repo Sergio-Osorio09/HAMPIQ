@@ -9,6 +9,9 @@ import tempfile
 _DB = os.path.join(tempfile.gettempdir(), "hampiq_test.db")
 os.environ["HAMPIQ_DATABASE_URL"] = "sqlite:///" + _DB.replace("\\", "/")
 os.environ["HAMPIQ_DISABLE_RATELIMIT"] = "1"
+# Redis desactivado en pruebas: usan el fallback en memoria (determinista y sin
+# depender de que Memurai esté corriendo ni ensuciarlo con claves de test).
+os.environ["HAMPIQ_DISABLE_REDIS"] = "1"
 os.environ["HAMPIQ_JWT_SECRET"] = "test-secret-pruebas-hampiq-clave-larga-0123456789"
 
 import pytest

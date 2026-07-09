@@ -35,7 +35,24 @@ def emergency_validate(body: schemas.CodeRequest, request: Request, db: Session 
         ip=request.client.host if request.client else None, disp="Web · Emergencias",
     ))
     db.commit()
+    r = db.query(models.ReniecRecord).filter(models.ReniecRecord.dni == v.patient_dni).first()
     return {
-        "paciente": {"nombre": "Juan Carlos Pérez Quispe", "dni": v.patient_dni, "edad": 35, "sexo": "Masculino"},
+        "paciente": {
+            "nombre": f"{r.nombres} {r.apellidos}" if r else "Paciente",
+            "dni": v.patient_dni, "edad": _edad(r.nacimiento if r else None),
+            "sexo": r.sexo if r else "—",
+        },
         "vitals": serializers.vitals_out(v),
     }
+
+
+def _edad(nacimiento: str | None) -> int | None:
+    if not nacimiento:
+        return None
+    try:
+        from datetime import date
+        y, m, d = (int(x) for x in nacimiento.split("-"))
+        t = date.today()
+        return t.year - y - ((t.month, t.day) < (m, d))
+    except Exception:
+        return None

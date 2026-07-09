@@ -7,6 +7,7 @@ from .. import models, schemas, serializers
 from ..database import get_db
 from ..deps import require_role
 from ..ratelimit import rate_limit
+from ..redis_client import redis_set_token_ttl, redis_token_expired
 from ..util import gen_code, now_utc, to_ms
 
 router = APIRouter(prefix="/api", tags=["tokens"])
@@ -16,6 +17,29 @@ def _ip(request: Request) -> str | None:
     return request.client.host if request.client else None
 
 
+def _edad(nacimiento: str | None) -> int | None:
+    if not nacimiento:
+        return None
+    try:
+        from datetime import date
+        y, m, d = (int(x) for x in nacimiento.split("-"))
+        today = date.today()
+        return today.year - y - ((today.month, today.day) < (m, d))
+    except Exception:
+        return None
+
+
+def _patient_info(dni: str, db: Session) -> dict:
+    r = db.query(models.ReniecRecord).filter(models.ReniecRecord.dni == dni).first()
+    v = db.query(models.Vitals).filter(models.Vitals.patient_dni == dni).first()
+    nombre = f"{r.nombres} {r.apellidos}" if r else "Paciente"
+    return {
+        "dni": dni, "nombre": nombre,
+        "sexo": r.sexo if r else "—", "edad": _edad(r.nacimiento if r else None),
+        "sangre": v.sangre if v else "No registrado",
+    }
+
+
 @router.get("/tokens")
 def list_tokens(user: models.User = Depends(require_role("paciente")), db: Session = Depends(get_db)):
     toks = db.query(models.Token).filter(models.Token.patient_dni == user.dni).order_by(models.Token.created_at.desc()).all()
@@ -23,7 +47,7 @@ def list_tokens(user: models.User = Depends(require_role("paciente")), db: Sessi
 
 
 @router.post("/tokens")
-def create_token(body: schemas.TokenCreate, request: Request, user: models.User = Depends(require_role("paciente")), db: Session = Depends(get_db)):
+def create_token(body: schemas.TokenCreate, request: Request, user: models.User = Depends(require_role("paciente")), db: Session = Depends(get_db), _rl: None = Depends(rate_limit("token_create", 15, 60))):
     now = now_utc()
     t = models.Token(
         code=gen_code(), patient_dni=user.dni, created_at=now,
@@ -31,6 +55,7 @@ def create_token(body: schemas.TokenCreate, request: Request, user: models.User 
         uses=body.uses, uses_left=body.uses, status="activa", medico="—",
     )
     db.add(t)
+    redis_set_token_ttl(t.code, body.duration * 60)
     db.add(models.AuditEntry(ts=now, patient_dni=user.dni, actor=f"{user.nombres} {user.apellidos}", actor_dni=user.dni,
                              rol="paciente", accion="Generó token médico", ref=t.code, ip=_ip(request), disp="Web · Hampiq"))
     db.commit()
@@ -60,7 +85,8 @@ def validate_token(body: schemas.CodeRequest, request: Request, user: models.Use
         raise HTTPException(status_code=404, detail="Token no encontrado. Verifica el código con el paciente.")
     if t.status == "revocada":
         raise HTTPException(status_code=403, detail="Este token fue revocado por el paciente.")
-    if now > t.expires_at or t.status == "expirada":
+    # TTL: Redis es el fast-path (si está disponible); la BD (expires_at) es la fuente de verdad.
+    if now > t.expires_at or t.status == "expirada" or redis_token_expired(t.code):
         raise HTTPException(status_code=403, detail="El token ha expirado. Solicita uno nuevo al paciente.")
     if t.uses_left <= 0:
         raise HTTPException(status_code=403, detail="El token agotó su número de usos.")
@@ -73,4 +99,7 @@ def validate_token(body: schemas.CodeRequest, request: Request, user: models.Use
     db.add(models.AuditEntry(ts=now, patient_dni=t.patient_dni, actor=med_name, actor_dni=user.dni,
                              rol="medico", accion="Consultó historial mediante token", ref=raw, ip=_ip(request), disp="Web · Consultorio"))
     db.commit()
-    return {"granted": True, "grantCode": t.code, "grantExpires": to_ms(t.expires_at), "patientDni": t.patient_dni}
+    return {
+        "granted": True, "grantCode": t.code, "grantExpires": to_ms(t.expires_at),
+        "patientDni": t.patient_dni, "patient": _patient_info(t.patient_dni, db),
+    }

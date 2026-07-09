@@ -4,3 +4,7 @@ sqlalchemy
 pydantic
 email-validator
 PyJWT
+psycopg[binary]
+redis
+pyotp
+qrcode[pil]

@@ -10,6 +10,13 @@ public class LandingPage : BasePage
 {
     public LandingPage(IWebDriver driver, int waitSeconds) : base(driver, waitSeconds) { }
 
+    /// <summary>¿Se muestra la landing? (botón «Iniciar sesión» visible).</summary>
+    public bool EstaCargado()
+    {
+        try { return WaitVisible(Tid("landing-login")).Displayed; }
+        catch (WebDriverTimeoutException) { return false; }
+    }
+
     public LoginPage IrAIniciarSesion()
     {
         Click(Tid("landing-login"));
@@ -29,12 +36,20 @@ public class LandingPage : BasePage
     }
 
     /// <summary>
-    /// Pulsa el botón de acceso rápido «⚙️ Administrador» de la landing (demo), que
-    /// inicia sesión como administrador SIN pedir credenciales.
+    /// Pulsa el botón de acceso rápido «⚙️ Administrador». Tras el hardening (VULN-003),
+    /// este botón YA NO inicia sesión: solo prellena las credenciales demo en el
+    /// formulario de login, que hay que enviar explícitamente. Devuelve la pantalla de login.
     /// </summary>
-    public AdminPanelPage AccesoRapidoAdmin()
+    public LoginPage AccesoRapidoAdmin()
     {
         Click(Tid("landing-quick-admin"));
-        return new AdminPanelPage(Driver, WaitSeconds);
+        return new LoginPage(Driver, WaitSeconds);
+    }
+
+    /// <summary>¿Se muestra el panel de administrador? (para comprobar que el acceso rápido NO entra).</summary>
+    public bool PanelAdminVisible()
+    {
+        try { return WaitVisible(Tid("admin-panel")).Displayed; }
+        catch (WebDriverTimeoutException) { return false; }
     }
 }

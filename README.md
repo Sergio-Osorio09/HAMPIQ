@@ -20,13 +20,22 @@ inmutable**.
 - 📋 **Auditoría inmutable** (append-only) de cada acceso, generación o revocación.
 - 🩺 **Cuatro roles**: Paciente, Médico, Administrador y Emergencia.
 - 💊 **Buscar medicina** con comparador de farmacias y enlace de compra a la tienda real de cada cadena.
+- 🔐 **Seguridad reforzada**: sesión en **cookie HttpOnly + CSRF** (no en localStorage), **cierre de
+  sesión real** que invalida el token en el servidor, y **verificación en dos pasos (MFA/TOTP)** con
+  app autenticadora.
+- 👥 **Multi-paciente**: el médico atiende al paciente cuyo token valida (varios pacientes con
+  historial propio).
 
 ## Stack
 
 | Capa      | Tecnologías                                                        |
 | --------- | ------------------------------------------------------------------ |
 | Frontend  | React 19 · TypeScript · Tailwind CSS v4 · Vite · Zustand           |
-| Backend   | Python · FastAPI · SQLAlchemy · SQLite · JWT (PyJWT) + RBAC        |
+| Backend   | Python · FastAPI · SQLAlchemy · JWT (PyJWT) + RBAC · MFA (pyotp)   |
+| Datos     | **PostgreSQL** (con fallback automático a SQLite) · **Redis/Memurai** (TTL de tokens + rate-limit) |
+
+> Postgres y Redis son opcionales en local: si no están, el backend cae a SQLite y a un
+> rate-limit en memoria sin romperse (ver `backend/README.md`).
 
 Arquitectura en capas según el DAS (modelo de vistas 4+1 / RUP): presentación (SPA) → API REST
 (routers · servicios · repositorios) → datos.
@@ -97,9 +106,11 @@ prueba](Casos_de_uso/DOCUMENTACION_PRUEBAS.md) y evidencias.
 
 ## Estado y alcance
 
-- Todos los datos son de **demostración (mock)**; el backend usa **SQLite local**.
-- Las integraciones reales (RENIEC, establecimientos de salud, farmacias y precios en vivo) y la
-  migración a **PostgreSQL + Redis** están planificadas como evolución futura (ver el DAS).
+- Todos los datos son de **demostración (mock)**; el trabajo es **local**.
+- **Ya implementado** (avance): PostgreSQL + Redis (con fallback), cookies HttpOnly + CSRF,
+  logout real, MFA/TOTP, multi-paciente, y batería E2E Selenium en verde (21/21).
+- Pendiente/evolución futura (ver el DAS): integraciones reales (RENIEC, establecimientos de
+  salud, farmacias y precios en vivo) y despliegue del backend en un servicio gestionado.
 
 ---
 

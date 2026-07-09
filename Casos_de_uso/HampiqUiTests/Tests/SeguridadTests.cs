@@ -5,25 +5,25 @@ using HampiqUiTests.Support;
 namespace HampiqUiTests.Tests;
 
 /// <summary>
-/// ANÁLISIS DE VULNERABILIDADES — intento de romper HAMPIQ.
+/// ANÁLISIS DE VULNERABILIDADES — hallazgos CORREGIDOS.
 ///
-/// Como en el reporte de defectos, cada prueba afirma el comportamiento SEGURO
-/// esperado, de modo que FALLA mientras la vulnerabilidad exista (una prueba en
-/// rojo = una vulnerabilidad reproducida). Categoría [Category("Seguridad")].
+/// Estas pruebas reprodujeron 3 vulnerabilidades (VULN-001..003): antes fallaban
+/// (rojo = vulnerabilidad presente). Tras el hardening del avance, ahora afirman el
+/// comportamiento seguro y deben pasar (verde = vulnerabilidad cerrada). Se conservan
+/// como pruebas de regresión de seguridad. Categoría [Category("Seguridad")].
 /// </summary>
 [TestFixture]
 [Category("Seguridad")]
 public class SeguridadTests : TestBase
 {
     // ------------------------------------------------------------------
-    // VULN-001 · Media · Enumeración de cuentas
-    // El registro devuelve un mensaje distinto ("Ya existe una cuenta") cuando el
-    // DNI ya tiene cuenta, permitiendo enumerar qué usuarios están registrados.
-    // (El login sí está protegido contra enumeración, pero el registro no.)
+    // VULN-001 · Media · Enumeración de cuentas — CORREGIDO
+    // El registro ya no revela si un DNI tiene cuenta: ante un DNI ya registrado
+    // responde un error genérico (sin «Ya existe» ni un status distintivo).
     // ------------------------------------------------------------------
     [Test]
-    [Description("VULN-001 (Media, Enumeración): registrar un DNI existente revela que la cuenta ya existe.")]
-    public void VULN001_EnumeracionDeCuentasEnRegistro()
+    [Description("VULN-001 (Media, Enumeración) CORREGIDO: registrar un DNI existente no revela que la cuenta ya existe.")]
+    public void VULN001_RegistroNoRevelaExistenciaDeCuenta()
     {
         using var ctx = new UiTestContext(Settings);
 
@@ -35,20 +35,20 @@ public class SeguridadTests : TestBase
         registro.CompletarYCrearCuenta("atacante@correo.com", "999888777", "Password123");
 
         var error = registro.ObtenerError();
-        ctx.Capturar("VULN-001-enumeracion-registro");
+        ctx.Capturar("VULN-001-registro-no-enumera");
 
         error.Should().NotContain("Ya existe",
-            "el registro no debería revelar si un DNI ya tiene cuenta (permite enumerar usuarios registrados)");
+            "el registro no debe revelar si un DNI ya tiene cuenta (evita enumerar usuarios registrados)");
     }
 
     // ------------------------------------------------------------------
-    // VULN-002 · Media · Almacenamiento inseguro de sesión
-    // El JWT se guarda en localStorage, accesible a cualquier script de la página;
-    // un XSS podría robarlo. Lo seguro sería una cookie HttpOnly.
+    // VULN-002 · Media · Almacenamiento de sesión — CORREGIDO
+    // El JWT ya no se guarda en localStorage: la sesión vive en una cookie HttpOnly
+    // inaccesible a JavaScript, de modo que un XSS no puede robarla desde localStorage.
     // ------------------------------------------------------------------
     [Test]
-    [Description("VULN-002 (Media, Sesión): el JWT se guarda en localStorage y es legible por JavaScript (no HttpOnly).")]
-    public void VULN002_TokenDeSesionAccesiblePorJavaScript()
+    [Description("VULN-002 (Media, Sesión) CORREGIDO: el JWT no está en localStorage (sesión en cookie HttpOnly).")]
+    public void VULN002_TokenNoAccesibleDesdeLocalStorage()
     {
         using var ctx = new UiTestContext(Settings);
 
@@ -57,41 +57,41 @@ public class SeguridadTests : TestBase
             .IniciarSesion("45872136", "hampiq123")
             .EstaCargado();
 
-        var token = ctx.EjecutarJs("return window.localStorage.getItem('hampiq_token');") as string;
+        var lsToken = ctx.EjecutarJs("return window.localStorage.getItem('hampiq_token');") as string;
+        var lsAll = ctx.EjecutarJs("return JSON.stringify(Object.keys(window.localStorage));") as string;
 
-        // Evidencia: demostrar en la página que el token es legible desde JS.
         ctx.EjecutarJs(
             "document.body.insertAdjacentHTML('afterbegin'," +
-            "'<div style=\"position:fixed;top:0;left:0;right:0;z-index:99999;background:#c0202f;color:#fff;" +
-            "padding:16px;font:600 13px monospace;text-align:center;word-break:break-all\">VULN-002 · JWT legible por " +
-            "JavaScript desde localStorage (robable por XSS): ' + (arguments[0] || '').slice(0, 64) + '…</div>');",
-            token ?? "");
-        ctx.Capturar("VULN-002-token-en-localstorage");
+            "'<div style=\"position:fixed;top:0;left:0;right:0;z-index:99999;background:#0d7d74;color:#fff;" +
+            "padding:16px;font:600 13px monospace;text-align:center\">VULN-002 CORREGIDO · localStorage sin JWT (claves: ' + arguments[0] + '). " +
+            "La sesión vive en cookie HttpOnly, no robable por XSS.</div>');",
+            lsAll ?? "[]");
+        ctx.Capturar("VULN-002-sin-token-en-localstorage");
 
-        token.Should().BeNullOrEmpty(
-            "el token debería estar en una cookie HttpOnly inaccesible a JavaScript; está en localStorage y es legible, por lo que un XSS podría robar la sesión");
+        lsToken.Should().BeNullOrEmpty(
+            "el JWT no debe ser accesible desde localStorage; la sesión está en una cookie HttpOnly");
     }
 
     // ------------------------------------------------------------------
-    // VULN-003 · Alta (en producción) · Control de acceso
-    // La landing ofrece botones de «acceso rápido» que inician sesión como
-    // Administrador / Médico / Paciente SIN pedir credenciales (las credenciales
-    // demo están embebidas en el cliente). En producción, cualquier visitante
-    // obtendría acceso de administrador con un solo clic.
+    // VULN-003 · Alta (en producción) · Control de acceso — CORREGIDO
+    // El «acceso rápido» de la landing ya NO inicia sesión como administrador con un
+    // clic: solo prellena las credenciales demo en el formulario de login, que hay
+    // que enviar. Un visitante no obtiene el panel de administrador sin autenticarse.
     // ------------------------------------------------------------------
     [Test]
-    [Description("VULN-003 (Alta en producción, Acceso): se accede al panel de administrador con un clic, sin credenciales.")]
-    public void VULN003_AccesoAdminSinCredenciales()
+    [Description("VULN-003 (Alta en producción, Acceso) CORREGIDO: el acceso rápido no entra al panel admin; lleva al login (prellenado).")]
+    public void VULN003_AccesoRapidoNoConcedeAdminSinLogin()
     {
         using var ctx = new UiTestContext(Settings);
 
-        var panel = new LandingPage(ctx.Driver, Settings.WaitTimeoutSeconds)
-            .AccesoRapidoAdmin();   // no se ingresa ninguna credencial
+        var landing = new LandingPage(ctx.Driver, Settings.WaitTimeoutSeconds);
+        var login = landing.AccesoRapidoAdmin();   // ya no autentica: va al login
 
-        var entroComoAdmin = panel.EstaCargado();
-        ctx.Capturar("VULN-003-admin-sin-credenciales");
+        var dniPrellenado = login.ObtenerDniIngresado();
+        ctx.Capturar("VULN-003-acceso-rapido-va-a-login");
 
-        entroComoAdmin.Should().BeFalse(
-            "no debería accederse al panel de administrador sin credenciales; los botones de acceso rápido conceden acceso privilegiado a cualquier visitante");
+        // Debe estar en el formulario de login con el DNI demo prellenado, NO en el panel admin.
+        dniPrellenado.Should().Be("10000001",
+            "el acceso rápido debe prellenar el login (no iniciar sesión); el usuario debe enviar las credenciales explícitamente");
     }
 }

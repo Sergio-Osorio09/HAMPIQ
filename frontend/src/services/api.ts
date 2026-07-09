@@ -1,20 +1,19 @@
 /**
- * Cliente HTTP del backend Hampiq (FastAPI). Adjunta el JWT y normaliza errores.
- * La URL base se puede sobreescribir con VITE_API_URL; por defecto apunta al backend local.
+ * Cliente HTTP del backend Hampiq (FastAPI).
+ *
+ * La sesión viaja en una cookie HttpOnly (`hampiq_session`) que JavaScript NO puede
+ * leer (a prueba de robo por XSS). Por eso este cliente ya NO guarda el JWT en
+ * localStorage. En las peticiones de escritura adjunta el token anti-CSRF leído de la
+ * cookie legible `hampiq_csrf` (patrón double-submit). `credentials: 'include'` envía
+ * la cookie; con el proxy de Vite todo es mismo-origen. Base configurable con VITE_API_URL.
  */
-const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://127.0.0.1:8000/api'
+const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? '/api'
 
-const TOKEN_KEY = 'hampiq_token'
-let authToken: string | null = localStorage.getItem(TOKEN_KEY)
+const CSRF_COOKIE = 'hampiq_csrf'
 
-export function setToken(t: string | null): void {
-  authToken = t
-  if (t) localStorage.setItem(TOKEN_KEY, t)
-  else localStorage.removeItem(TOKEN_KEY)
-}
-
-export function getToken(): string | null {
-  return authToken
+function getCookie(name: string): string | null {
+  const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'))
+  return m ? decodeURIComponent(m[1]) : null
 }
 
 export class ApiError extends Error {
@@ -28,13 +27,17 @@ export class ApiError extends Error {
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
-  if (authToken) headers['Authorization'] = `Bearer ${authToken}`
+  if (method !== 'GET') {
+    const csrf = getCookie(CSRF_COOKIE)
+    if (csrf) headers['X-CSRF-Token'] = csrf
+  }
 
   let res: Response
   try {
     res = await fetch(BASE + path, {
       method,
       headers,
+      credentials: 'include',
       body: body !== undefined ? JSON.stringify(body) : undefined,
     })
   } catch {

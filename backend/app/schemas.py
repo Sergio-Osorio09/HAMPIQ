@@ -36,6 +36,20 @@ class CodeRequest(BaseModel):
     code: str
 
 
+class MfaLoginRequest(BaseModel):
+    challenge: str
+    code: str
+
+
+class MfaConfirmRequest(BaseModel):
+    code: str
+
+
+class PasswordChangeRequest(BaseModel):
+    actual: str
+    nueva: str
+
+
 class NoteCreate(BaseModel):
     tipo: str = "Consulta"
     titulo: str

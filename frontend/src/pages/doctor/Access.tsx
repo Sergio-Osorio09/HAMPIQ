@@ -10,21 +10,25 @@ export function DoctorAccess() {
   const docExpiredNow = doc.granted && docGrantRemMs <= 0
   const docGranted = doc.granted && !docExpiredNow
   const docGrantRem = fmtRemaining(docGrantRemMs)
-  const alergiasStr = vitals.alergias.join(', ')
-  const enfermedadesStr = vitals.enfermedades.join(', ')
+  const alergiasStr = vitals.alergias.join(', ') || '—'
+  const enfermedadesStr = vitals.enfermedades.join(', ') || '—'
   const historyView = computeHistoryView(history)
   const pendingView = pendingStudies.map((p) => ({ ...p, fecha: fmtDate(p.ts), icon: p.tipo === 'Imagen' ? '🖼️' : '🧪' }))
+  const pac = doc.patient
+  const pacNombre = pac?.nombre ?? 'Paciente'
+  const pacIniciales = pacNombre.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'P'
+  const pacMeta = pac ? `DNI ${pac.dni}${pac.edad != null ? ` · ${pac.edad} años` : ''} · Grupo ${vitals.sangre}` : ''
 
   return (
     <div style={s('animation:hq-fade .35s ease both;')}>
       {docGranted ? (
         <div>
           <div data-testid="doc-granted" style={s('background:#e7f3f1;border:1px solid #c9e6e1;border-radius:14px;padding:14px 20px;margin-bottom:22px;display:flex;align-items:center;justify-content:space-between;gap:16px;')}>
-            <div style={s('display:flex;align-items:center;gap:12px;')}><span style={s('width:36px;height:36px;border-radius:10px;background:#0d7d74;color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;flex:none;')}>✓</span><div><div style={s('font-size:14px;font-weight:700;color:#0a5c55;')}>Acceso autorizado al historial de Juan Carlos Pérez</div><div style={s('font-size:12.5px;color:#5a7a76;')}>Token {doc.grantCode} · acceso de solo lectura</div></div></div>
+            <div style={s('display:flex;align-items:center;gap:12px;')}><span style={s('width:36px;height:36px;border-radius:10px;background:#0d7d74;color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;flex:none;')}>✓</span><div><div style={s('font-size:14px;font-weight:700;color:#0a5c55;')}>Acceso autorizado al historial de {pacNombre}</div><div style={s('font-size:12.5px;color:#5a7a76;')}>Token {doc.grantCode} · acceso de solo lectura</div></div></div>
             <div style={s('text-align:right;')}><div style={s('font-size:11px;color:#5a7a76;font-weight:600;')}>EXPIRA EN</div><div style={s("font-size:20px;font-weight:800;color:#0a5c55;font-family:'JetBrains Mono',monospace;")}>{docGrantRem}</div></div>
           </div>
           <div style={s('display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;')}>
-            <div style={s('display:flex;align-items:center;gap:14px;')}><div style={s('width:48px;height:48px;border-radius:50%;background:linear-gradient(150deg,#0d7d74,#0a5c55);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px;')}>JP</div><div><div style={s('font-size:20px;font-weight:800;')}>Juan Carlos Pérez Quispe</div><div style={s('font-size:13px;color:#8a9a98;')}>DNI 45872136 · 35 años · Grupo {vitals.sangre}</div></div></div>
+            <div style={s('display:flex;align-items:center;gap:14px;')}><div style={s('width:48px;height:48px;border-radius:50%;background:linear-gradient(150deg,#0d7d74,#0a5c55);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px;')}>{pacIniciales}</div><div><div data-testid="doc-patient-name" style={s('font-size:20px;font-weight:800;')}>{pacNombre}</div><div style={s('font-size:13px;color:#8a9a98;')}>{pacMeta}</div></div></div>
             <button onClick={cerrarAccesoMedico} style={s('border:1px solid #d4e0de;background:#fff;color:#516160;font-size:13px;font-weight:600;padding:10px 16px;border-radius:9px;cursor:pointer;')}>Cerrar acceso</button>
           </div>
           <div style={s('display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap;')}>
@@ -78,7 +82,7 @@ export function DoctorAccess() {
             {doc.error && (
               <div style={s('background:#fdeaec;border:1px solid #f5c9ce;color:#c0202f;font-size:13px;font-weight:500;padding:11px 14px;border-radius:10px;margin-top:14px;display:flex;align-items:flex-start;gap:8px;')}><span style={s('font-weight:700;')}>!</span><span data-testid="doc-error">{doc.error}</span></div>
             )}
-            <div style={s('font-size:12px;color:#8a9a98;margin-top:14px;text-align:center;')}>Demo: el paciente Juan Pérez tiene activo <strong style={s("font-family:'JetBrains Mono',monospace;")}>HMPQ-7K2D-9F4X</strong></div>
+            <div style={s('font-size:12px;color:#8a9a98;margin-top:14px;text-align:center;line-height:1.7;')}>Demo (multi-paciente): Juan Pérez <strong style={s("font-family:'JetBrains Mono',monospace;")}>HMPQ-7K2D-9F4X</strong><br />Rosa Quispe <strong style={s("font-family:'JetBrains Mono',monospace;")}>HMPQ-4T7N-1B9C</strong> · Diego Ramírez <strong style={s("font-family:'JetBrains Mono',monospace;")}>HMPQ-8D2K-5M3P</strong></div>
           </div>
         </div>
       )}

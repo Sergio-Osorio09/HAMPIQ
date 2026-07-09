@@ -1,8 +1,7 @@
 import { create } from 'zustand'
-import { api, ApiError, getToken, setToken } from '@/services/api'
+import { api, ApiError } from '@/services/api'
 import {
   MEDICINES,
-  VITALS,
   type AuditEntry,
   type ClinicalEvent,
   type Medicine,
@@ -29,6 +28,19 @@ export interface Account {
   nombres: string
   apellidos: string
   extra?: string | null
+  correo?: string | null
+  telefono?: string | null
+  direccion?: string | null
+  mfaEnabled?: boolean
+}
+
+/** Identidad del paciente que un médico atiende tras validar su token. */
+export interface GrantPatient {
+  dni: string
+  nombre: string
+  sexo: string
+  edad: number | null
+  sangre: string
 }
 
 interface RegForm {
@@ -36,11 +48,15 @@ interface RegForm {
   nombres: string; apellidos: string; nacimiento: string; sexo: string
   correo: string; telefono: string; password: string; error: string; okFields: boolean
 }
-interface LoginForm { dni: string; password: string; error: string }
+interface LoginForm {
+  dni: string; password: string; error: string
+  // Reto MFA en dos pasos (cuando la cuenta tiene verificación activa).
+  mfaChallenge: string | null; mfaCode: string; mfaError: string; mfaPending: boolean
+}
 interface ShareForm { duration: number; uses: number; generated: Token | null; error: string }
 interface DocState {
   tokenInput: string; error: string; granted: boolean; validating: boolean
-  grantedAt?: number; grantExpires?: number; grantCode?: string
+  grantedAt?: number; grantExpires?: number; grantCode?: string; patient?: GrantPatient
 }
 interface EmgState { codeInput: string; error: string; loaded: boolean; scanning: boolean }
 interface ProfileState {
@@ -51,13 +67,22 @@ interface ToastState { msg: string; bg: string; icon: string }
 interface NoteForm { tipo: string; titulo: string; diagnostico: string; indicaciones: string; error: string }
 interface RxForm { medNombre: string; dosis: string; duracion: string; error: string }
 interface StudyForm { tipo: string; nombre: string; indicacion: string; error: string }
+/** Modal de MFA en «Mi perfil»: enrolar (con QR) o desactivar (con código). */
+interface MfaModal { mode: 'enroll' | 'disable'; secret: string; qr: string; code: string; error: string; loading: boolean }
+/** Modal de cambio de contraseña en «Mi perfil». */
+interface PwModal { actual: string; nueva: string; confirma: string; error: string; loading: boolean }
 
 const emptyReg = (): RegForm => ({
   dni: '', validated: false, loading: false, nombres: '', apellidos: '', nacimiento: '',
   sexo: '', correo: '', telefono: '', password: '', error: '', okFields: false,
 })
+const emptyLogin = (): LoginForm => ({ dni: '', password: '', error: '', mfaChallenge: null, mfaCode: '', mfaError: '', mfaPending: false })
 const emptyDoc = (): DocState => ({ tokenInput: '', error: '', granted: false, validating: false })
 const emptyEmg = (): EmgState => ({ codeInput: '', error: '', loaded: false, scanning: false })
+const emptyVitals = (): Vitals => ({
+  sangre: 'No registrado', alergias: [], enfermedades: [], medicacion: [],
+  contacto: { nombre: '—', relacion: '—', telefono: '—' },
+})
 
 const errMsg = (e: unknown): string =>
   e instanceof ApiError ? e.message : 'Ocurrió un error. Inténtalo de nuevo.'
@@ -69,7 +94,8 @@ const TOAST_MAP = {
 }
 let toastTimer: ReturnType<typeof setTimeout> | undefined
 
-interface AuthResponse { token: string; user: Account }
+interface AuthResponse { user: Account }
+interface LoginResponse { user?: Account; mfaRequired?: boolean; challenge?: string }
 
 export interface Store {
   // navigation / session
@@ -77,7 +103,6 @@ export interface Store {
   pscreen: PScreen
   authMode: AuthMode
   session: Account | null
-  token: string | null
   now: number
   booting: boolean
 
@@ -95,6 +120,8 @@ export interface Store {
   noteForm: NoteForm
   rxForm: RxForm
   studyForm: StudyForm
+  mfaModal: MfaModal | null
+  pwModal: PwModal | null
 
   // datos del backend
   tokens: Token[]
@@ -120,17 +147,19 @@ export interface Store {
 
   restore: () => Promise<void>
   bootstrap: () => Promise<void>
-  quickPaciente: () => Promise<void>
-  quickMedico: () => Promise<void>
-  quickAdmin: () => Promise<void>
-  logout: () => void
+  quickPaciente: () => void
+  quickMedico: () => void
+  quickAdmin: () => void
+  logout: () => Promise<void>
 
   setReg: (k: keyof RegForm, v: string) => void
   validarDni: () => Promise<void>
   crearCuenta: () => Promise<void>
 
-  setLogin: (k: keyof LoginForm, v: string) => void
+  setLogin: (k: 'dni' | 'password' | 'mfaCode', v: string) => void
   doLogin: () => Promise<void>
+  submitMfaLogin: () => Promise<void>
+  cancelMfaLogin: () => void
 
   setShare: (k: 'duration' | 'uses', v: number) => void
   generarToken: () => Promise<void>
@@ -153,7 +182,17 @@ export interface Store {
   selectMed: (id: string) => void
   clearMed: () => void
 
-  toggleProfile: (k: 'mfa' | 'notifEmail' | 'notifSMS' | 'notifPush') => void
+  toggleProfile: (k: 'notifEmail' | 'notifSMS' | 'notifPush') => void
+
+  // seguridad del perfil (MFA + contraseña)
+  openMfaModal: () => Promise<void>
+  closeMfaModal: () => void
+  setMfaCode: (v: string) => void
+  submitMfaModal: () => Promise<void>
+  openPwModal: () => void
+  closePwModal: () => void
+  setPw: (k: 'actual' | 'nueva' | 'confirma', v: string) => void
+  submitPw: () => Promise<void>
 
   openMedModal: (kind: 'nota' | 'receta' | 'estudio') => void
   closeMedModal: () => void
@@ -173,17 +212,27 @@ function routeByRole(role: Role): Partial<Store> {
   return { screen: 'app', pscreen: 'dashboard' }
 }
 
+function profileFromSession(u: Account): ProfileState {
+  const cur = useStore.getState().profile
+  return {
+    ...cur,
+    mfa: !!u.mfaEnabled,
+    correo: u.correo || '—',
+    telefono: u.telefono || '—',
+    direccion: u.direccion || '—',
+  }
+}
+
 export const useStore = create<Store>((set, get) => ({
   screen: 'landing',
   pscreen: 'dashboard',
   authMode: 'login',
   session: null,
-  token: getToken(),
   now: Date.now(),
   booting: false,
 
   reg: emptyReg(),
-  login: { dni: '', password: '', error: '' },
+  login: emptyLogin(),
   share: { duration: 30, uses: 1, generated: null, error: '' },
   doc: emptyDoc(),
   emg: emptyEmg(),
@@ -192,13 +241,14 @@ export const useStore = create<Store>((set, get) => ({
   med: { query: '', selectedId: null },
   profile: {
     mfa: false, notifEmail: true, notifSMS: true, notifPush: false,
-    correo: 'juan.perez@correo.com', telefono: '+51 998 123 456',
-    direccion: 'Av. Brasil 1234, Magdalena del Mar, Lima',
+    correo: '—', telefono: '—', direccion: '—',
   },
   medModal: null,
   noteForm: { tipo: 'Consulta', titulo: '', diagnostico: '', indicaciones: '', error: '' },
   rxForm: { medNombre: '', dosis: '', duracion: '', error: '' },
   studyForm: { tipo: 'Laboratorio', nombre: '', indicacion: '', error: '' },
+  mfaModal: null,
+  pwModal: null,
 
   tokens: [],
   audit: [],
@@ -207,7 +257,7 @@ export const useStore = create<Store>((set, get) => ({
   pendingStudies: [],
   history: [],
   allUsers: [],
-  vitals: VITALS, // default; se reemplaza con el de la API tras iniciar sesión
+  vitals: emptyVitals(), // se reemplaza con el del backend tras iniciar sesión
   medicines: MEDICINES, // default; se reemplaza con el catálogo de la API
   emgVitals: null,
 
@@ -215,7 +265,7 @@ export const useStore = create<Store>((set, get) => ({
   tick: () => set({ now: Date.now() }),
   go: (s) => set({ screen: s }),
   pgo: (s) => set({ pscreen: s }),
-  goLogin: () => set({ screen: 'auth', authMode: 'login', login: { dni: '', password: '', error: '' } }),
+  goLogin: () => set({ screen: 'auth', authMode: 'login' }),
   goRegister: () => set({ screen: 'auth', authMode: 'register', reg: emptyReg() }),
   goEmergency: () => set({ screen: 'emergency', emg: emptyEmg(), emgVitals: null }),
   goHome: () => set({ screen: 'landing' }),
@@ -229,15 +279,13 @@ export const useStore = create<Store>((set, get) => ({
 
   // ---------- sesión / carga de datos ----------
   restore: async () => {
-    const tok = get().token
-    if (!tok) return
+    // La sesión vive en una cookie HttpOnly: preguntamos al backend quiénes somos.
     try {
       const user = await api.get<Account>('/me')
-      set({ session: user, ...routeByRole(user.role) })
+      set({ session: user, profile: profileFromSession(user), ...routeByRole(user.role) })
       await get().bootstrap()
     } catch {
-      setToken(null)
-      set({ token: null, session: null, screen: 'landing' })
+      set({ session: null, screen: 'landing' })
     }
   },
 
@@ -254,13 +302,12 @@ export const useStore = create<Store>((set, get) => ({
         ])
         set({ medicines, vitals, tokens, history, audit, sessions, recetas, pendingStudies })
       } else if (role === 'medico') {
-        // El historial NO se carga aquí: el médico solo accede tras validar un token
-        // (la concesión se obtiene en validarTokenMedico, que entonces sí carga el historial).
-        const [medicines, vitals, audit, recetas, pendingStudies] = await Promise.all([
-          api.get<Medicine[]>('/medicines'), api.get<Vitals>('/vitals'),
-          api.get<AuditEntry[]>('/audit'), api.get<Receta[]>('/recetas'), api.get<PendingStudy[]>('/studies'),
+        // El médico no ve datos de ningún paciente hasta validar un token: solo su
+        // catálogo y su propia auditoría (el resto se carga en validarTokenMedico).
+        const [medicines, audit] = await Promise.all([
+          api.get<Medicine[]>('/medicines'), api.get<AuditEntry[]>('/audit'),
         ])
-        set({ medicines, vitals, audit, recetas, pendingStudies })
+        set({ medicines, audit })
       } else {
         const [medicines, allUsers, tokens, audit, history] = await Promise.all([
           api.get<Medicine[]>('/medicines'), api.get<Account[]>('/admin/users'), api.get<Token[]>('/admin/tokens'),
@@ -275,21 +322,29 @@ export const useStore = create<Store>((set, get) => ({
     }
   },
 
-  quickPaciente: () => demoLogin('45872136', 'hampiq123'),
-  quickMedico: () => demoLogin('40221785', 'medico123'),
-  quickAdmin: () => demoLogin('10000001', 'admin123'),
+  // Los accesos rápidos ya NO inician sesión solos (era un acceso privilegiado con un
+  // clic): prellenan las credenciales demo y llevan al login para pulsar «Ingresar».
+  quickPaciente: () => prefillLogin('45872136', 'hampiq123'),
+  quickMedico: () => prefillLogin('40221785', 'medico123'),
+  quickAdmin: () => prefillLogin('10000001', 'admin123'),
 
-  logout: () => {
-    setToken(null)
+  logout: async () => {
+    try { await api.post('/auth/logout') } catch { /* la cookie se limpia igual */ }
     set({
-      token: null, session: null, screen: 'landing',
+      session: null, screen: 'landing', login: emptyLogin(),
       tokens: [], audit: [], sessions: [], recetas: [], pendingStudies: [], history: [], allUsers: [],
-      doc: emptyDoc(), share: { duration: 30, uses: 1, generated: null, error: '' },
+      vitals: emptyVitals(), doc: emptyDoc(), share: { duration: 30, uses: 1, generated: null, error: '' },
     })
   },
 
   // ---------- CU-01 registro ----------
-  setReg: (k, v) => set((s) => ({ reg: { ...s.reg, [k]: v } })),
+  setReg: (k, v) => set((s) => {
+    // Al cambiar el DNI, se invalida la identidad ya verificada (había que revalidar).
+    if (k === 'dni' && v !== s.reg.dni) {
+      return { reg: { ...s.reg, dni: v, validated: false, nombres: '', apellidos: '', nacimiento: '', sexo: '', error: '' } }
+    }
+    return { reg: { ...s.reg, [k]: v } }
+  }),
   validarDni: async () => {
     const dni = get().reg.dni.trim()
     if (!/^\d{8}$/.test(dni)) {
@@ -317,10 +372,8 @@ export const useStore = create<Store>((set, get) => ({
     }
     try {
       const res = await api.post<AuthResponse>('/auth/register', { dni: r.dni.trim(), correo: r.correo, telefono: r.telefono, password: r.password })
-      setToken(res.token)
-      set({ token: res.token, session: res.user, ...routeByRole(res.user.role) })
+      await finishAuth(res.user)
       get().showToast('Cuenta creada con éxito. ¡Bienvenido a Hampiq!', 'ok')
-      await get().bootstrap()
     } catch (e) {
       set((s) => ({ reg: { ...s.reg, error: errMsg(e) } }))
     }
@@ -332,14 +385,30 @@ export const useStore = create<Store>((set, get) => ({
     const { dni, password } = get().login
     if (!dni || !password) { set((s) => ({ login: { ...s.login, error: 'Completa ambos campos.' } })); return }
     try {
-      const res = await api.post<AuthResponse>('/auth/login', { dni: dni.trim(), password })
-      setToken(res.token)
-      set({ token: res.token, session: res.user, login: { dni: '', password: '', error: '' }, ...routeByRole(res.user.role) })
-      await get().bootstrap()
+      const res = await api.post<LoginResponse>('/auth/login', { dni: dni.trim(), password })
+      if (res.mfaRequired && res.challenge) {
+        // La cuenta tiene MFA: pasamos a pedir el código de 6 dígitos.
+        set((s) => ({ login: { ...s.login, error: '', mfaChallenge: res.challenge!, mfaCode: '', mfaError: '' } }))
+        return
+      }
+      if (res.user) await finishAuth(res.user, { login: emptyLogin() })
     } catch (e) {
       set((s) => ({ login: { ...s.login, error: errMsg(e) } }))
     }
   },
+  submitMfaLogin: async () => {
+    const { mfaChallenge, mfaCode } = get().login
+    if (!mfaChallenge) return
+    if (!/^\d{6}$/.test(mfaCode.trim())) { set((s) => ({ login: { ...s.login, mfaError: 'Ingresa el código de 6 dígitos.' } })); return }
+    set((s) => ({ login: { ...s.login, mfaPending: true, mfaError: '' } }))
+    try {
+      const res = await api.post<AuthResponse>('/auth/login/mfa', { challenge: mfaChallenge, code: mfaCode.trim() })
+      await finishAuth(res.user, { login: emptyLogin() })
+    } catch (e) {
+      set((s) => ({ login: { ...s.login, mfaPending: false, mfaError: errMsg(e) } }))
+    }
+  },
+  cancelMfaLogin: () => set({ login: emptyLogin() }),
 
   // ---------- CU-03 token ----------
   setShare: (k, v) => set((s) => ({ share: { ...s.share, [k]: v } })),
@@ -383,27 +452,30 @@ export const useStore = create<Store>((set, get) => ({
     if (!raw) { set((s) => ({ doc: { ...s.doc, error: 'Ingresa un token.' } })); return }
     set((s) => ({ doc: { ...s.doc, validating: true, error: '' } }))
     try {
-      const g = await api.post<{ granted: boolean; grantCode: string; grantExpires: number }>('/access/validate', { code: raw })
-      const history = await api.get<ClinicalEvent[]>('/history')
-      const audit = await api.get<AuditEntry[]>('/audit')
+      const g = await api.post<{ granted: boolean; grantCode: string; grantExpires: number; patient: GrantPatient }>('/access/validate', { code: raw })
+      // Con la concesión ya podemos cargar los datos DEL PACIENTE del token.
+      const [history, vitals, recetas, pendingStudies, audit] = await Promise.all([
+        api.get<ClinicalEvent[]>('/history'), api.get<Vitals>('/vitals'),
+        api.get<Receta[]>('/recetas'), api.get<PendingStudy[]>('/studies'), api.get<AuditEntry[]>('/audit'),
+      ])
       set((s) => ({
-        doc: { ...s.doc, validating: false, granted: true, grantedAt: Date.now(), grantExpires: g.grantExpires, grantCode: g.grantCode },
-        history, audit,
+        doc: { ...s.doc, validating: false, granted: true, grantedAt: Date.now(), grantExpires: g.grantExpires, grantCode: g.grantCode, patient: g.patient },
+        history, vitals, recetas, pendingStudies, audit,
       }))
-      get().showToast('Acceso concedido. Consulta registrada en auditoría.', 'ok')
+      get().showToast(`Acceso concedido a ${g.patient.nombre}. Consulta registrada en auditoría.`, 'ok')
     } catch (e) {
       set((s) => ({ doc: { ...s.doc, validating: false, error: errMsg(e) } }))
     }
   },
-  cerrarAccesoMedico: () => set((s) => ({ doc: { ...s.doc, granted: false, tokenInput: '' } })),
+  cerrarAccesoMedico: () => set((s) => ({
+    doc: { ...s.doc, granted: false, tokenInput: '', patient: undefined },
+    history: [], vitals: emptyVitals(), recetas: [], pendingStudies: [],
+  })),
 
   // ---------- CU-05 emergencia ----------
   setEmg: (k, v) => set((s) => ({ emg: { ...s.emg, [k]: v } })),
   escanearQR: () => {
     set((s) => ({ emg: { ...s.emg, scanning: true, error: '' } }))
-    // El código de emergencia es aleatorio por paciente y esta pantalla es pre-login,
-    // así que no lo conoce. Para la demo se pide al backend el código del paciente
-    // semilla y se valida como si la cámara lo hubiera leído del QR (~1.4 s de escaneo).
     setTimeout(() => { void scanDemoCode() }, 1400)
   },
   validarCodigoEmergencia: () => {
@@ -421,8 +493,59 @@ export const useStore = create<Store>((set, get) => ({
   selectMed: (id) => set((s) => ({ med: { ...s.med, selectedId: id } })),
   clearMed: () => set((s) => ({ med: { ...s.med, selectedId: null } })),
 
-  // ---------- perfil (solo cliente) ----------
+  // ---------- perfil: notificaciones (solo cliente) ----------
   toggleProfile: (k) => set((s) => ({ profile: { ...s.profile, [k]: !s.profile[k] } })),
+
+  // ---------- perfil: MFA ----------
+  openMfaModal: async () => {
+    const enabled = get().session?.mfaEnabled
+    if (enabled) {
+      set({ mfaModal: { mode: 'disable', secret: '', qr: '', code: '', error: '', loading: false } })
+      return
+    }
+    set({ mfaModal: { mode: 'enroll', secret: '', qr: '', code: '', error: '', loading: true } })
+    try {
+      const r = await api.post<{ secret: string; otpauthUri: string; qr: string }>('/mfa/enroll')
+      set((s) => (s.mfaModal ? { mfaModal: { ...s.mfaModal, secret: r.secret, qr: r.qr, loading: false } } : {}))
+    } catch (e) {
+      set((s) => (s.mfaModal ? { mfaModal: { ...s.mfaModal, error: errMsg(e), loading: false } } : {}))
+    }
+  },
+  closeMfaModal: () => set({ mfaModal: null }),
+  setMfaCode: (v) => set((s) => (s.mfaModal ? { mfaModal: { ...s.mfaModal, code: v } } : {})),
+  submitMfaModal: async () => {
+    const m = get().mfaModal
+    if (!m) return
+    if (!/^\d{6}$/.test(m.code.trim())) { set({ mfaModal: { ...m, error: 'Ingresa el código de 6 dígitos.' } }); return }
+    set({ mfaModal: { ...m, loading: true, error: '' } })
+    try {
+      await api.post(m.mode === 'enroll' ? '/mfa/confirm' : '/mfa/disable', { code: m.code.trim() })
+      const user = await api.get<Account>('/me')
+      set({ session: user, profile: profileFromSession(user), mfaModal: null })
+      get().showToast(m.mode === 'enroll' ? 'Verificación en dos pasos activada.' : 'Verificación en dos pasos desactivada.', 'ok')
+    } catch (e) {
+      set((s) => (s.mfaModal ? { mfaModal: { ...s.mfaModal, loading: false, error: errMsg(e) } } : {}))
+    }
+  },
+
+  // ---------- perfil: contraseña ----------
+  openPwModal: () => set({ pwModal: { actual: '', nueva: '', confirma: '', error: '', loading: false } }),
+  closePwModal: () => set({ pwModal: null }),
+  setPw: (k, v) => set((s) => (s.pwModal ? { pwModal: { ...s.pwModal, [k]: v } } : {})),
+  submitPw: async () => {
+    const p = get().pwModal
+    if (!p) return
+    if (p.nueva.length < 8) { set({ pwModal: { ...p, error: 'La nueva contraseña debe tener al menos 8 caracteres.' } }); return }
+    if (p.nueva !== p.confirma) { set({ pwModal: { ...p, error: 'Las contraseñas no coinciden.' } }); return }
+    set({ pwModal: { ...p, loading: true, error: '' } })
+    try {
+      await api.post('/account/password', { actual: p.actual, nueva: p.nueva })
+      set({ pwModal: null })
+      get().showToast('Contraseña actualizada correctamente.', 'ok')
+    } catch (e) {
+      set((s) => (s.pwModal ? { pwModal: { ...s.pwModal, loading: false, error: errMsg(e) } } : {}))
+    }
+  },
 
   // ---------- médico: registros clínicos ----------
   openMedModal: (kind) => set({
@@ -489,22 +612,19 @@ export const useStore = create<Store>((set, get) => ({
 }))
 
 // ---- helpers (usan el store directamente) ----
-async function demoLogin(dni: string, password: string): Promise<void> {
-  const { bootstrap, showToast } = useStore.getState()
-  try {
-    const res = await api.post<AuthResponse>('/auth/login', { dni, password })
-    setToken(res.token)
-    useStore.setState({ token: res.token, session: res.user, ...routeByRole(res.user.role) })
-    await bootstrap()
-  } catch (e) {
-    showToast(errMsg(e), 'err')
-  }
+async function finishAuth(user: Account | undefined, extra: Partial<Store> = {}): Promise<void> {
+  if (!user) return
+  useStore.setState({ session: user, profile: profileFromSession(user), ...routeByRole(user.role), ...extra })
+  await useStore.getState().bootstrap()
+}
+
+function prefillLogin(dni: string, password: string): void {
+  useStore.setState({ screen: 'auth', authMode: 'login', login: { ...emptyLogin(), dni, password } })
 }
 
 // Demo del escaneo de QR: el código del paciente semilla solo lo expone el backend
 // cuando corre con HAMPIQ_DEMO_EMERGENCY=1. Si está apagado (404), el "escaneo" no
-// está disponible y se invita a ingresar el código manualmente, en vez de fallar
-// con un código fijo (que es lo que rompió la auditoría al aleatorizar el código).
+// está disponible y se invita a ingresar el código manualmente.
 async function scanDemoCode(): Promise<void> {
   try {
     const { code } = await api.get<{ code: string }>('/emergency/demo-code')

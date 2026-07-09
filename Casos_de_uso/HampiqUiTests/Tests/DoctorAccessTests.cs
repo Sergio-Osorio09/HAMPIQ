@@ -40,4 +40,25 @@ public class DoctorAccessTests : TestBase
         concedido.Should().BeTrue("con un token válido el médico debe acceder al historial");
         acceso.ObtenerBannerAcceso().Should().Contain("Juan Carlos Pérez");
     }
+
+    [Test]
+    [Description("CP-16 · Multi-paciente: el médico valida el token de OTRA paciente (Rosa) y ve SU historial, no el de Juan.")]
+    public void MedicoValidaTokenDeOtraPaciente_VeSusDatos()
+    {
+        using var ctx = new UiTestContext(Settings);
+
+        // El médico valida el token sembrado de la paciente Rosa Elena (DNI 72645108).
+        var acceso = new LandingPage(ctx.Driver, Settings.WaitTimeoutSeconds)
+            .IrAIniciarSesion()
+            .IniciarSesionComoMedico("40221785", "medico123")
+            .IrAccesoPorToken()
+            .IngresarToken("HMPQ-4T7N-1B9C");
+
+        var concedido = acceso.AccesoConcedido();
+        ctx.Capturar("CP-16-multipaciente-rosa");
+
+        concedido.Should().BeTrue("con un token válido de Rosa, el médico debe acceder a SU historial");
+        acceso.ObtenerBannerAcceso().Should().Contain("Rosa Elena",
+            "el historial mostrado debe ser el de la paciente del token (Rosa), no el de Juan");
+    }
 }

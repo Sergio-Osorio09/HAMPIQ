@@ -16,9 +16,49 @@ RENIEC = {
     "40221785": {"nombres": "Ana María", "apellidos": "Flores Ríos", "nacimiento": "1985-09-02", "sexo": "Femenino"},
     "70112233": {"nombres": "Lucía Fernanda", "apellidos": "Rojas Medina", "nacimiento": "1998-12-11", "sexo": "Femenino"},
     "08456712": {"nombres": "Pedro Antonio", "apellidos": "Huamán Soto", "nacimiento": "1976-06-30", "sexo": "Masculino"},
+    "72645108": {"nombres": "Rosa Elena", "apellidos": "Quispe Huamán", "nacimiento": "1994-07-25", "sexo": "Femenino"},
+    "61239847": {"nombres": "Diego Alonso", "apellidos": "Ramírez Castro", "nacimiento": "1982-11-03", "sexo": "Masculino"},
 }
 
 PATIENT_DNI = "45872136"
+
+# Pacientes adicionales con historial propio (multi-paciente). Usan DNIs distintos de
+# 70112233/08456712 a propósito: esos dos se dejan SIN cuenta para las pruebas de
+# registro/IDOR, que los usan como pacientes "nuevos". Cada uno trae credenciales,
+# datos vitales, un par de eventos clínicos y un token activo para la demo del médico.
+EXTRA_PATIENTS = [
+    {
+        "user": {"dni": "72645108", "password": "rosa12345", "role": "paciente", "nombres": "Rosa Elena", "apellidos": "Quispe Huamán", "extra": None,
+                 "correo": "rosa.quispe@correo.com", "telefono": "+51 987 654 321", "direccion": "Jr. Áncash 480, Cercado de Lima"},
+        "vitals": {"sangre": "A+ (A positivo)", "alergias": ["Sulfas"], "enfermedades": ["Hipotiroidismo"],
+                   "medicacion": ["Levotiroxina 50 mcg"], "contacto": {"nombre": "Luis Quispe", "relacion": "Hermano", "telefono": "+51 987 111 222"}},
+        "token": {"code": "HMPQ-4T7N-1B9C", "duration_min": 60, "uses": 3, "uses_left": 3, "status": "activa"},
+        "history": [
+            {"id": "rq1", "ts": "2026-06-02", "tipo": "Consulta", "titulo": "Control de tiroides", "medico": "Dra. Ana María Flores Ríos", "colegiatura": "CMP 58213", "especialidad": "Endocrinología", "estab": "Hospital Nacional Dos de Mayo", "sev": "Leve",
+             "motivo": "Control de hipotiroidismo. Refiere cansancio matutino.", "diagnostico": "Hipotiroidismo primario compensado (E03.9). Se mantiene dosis de levotiroxina.",
+             "examen": "Buen estado general. Piel seca leve. Reflejos normales.", "signos": {"pa": "112/70 mmHg", "fc": "68 lpm", "fr": "16 rpm", "temp": "36.4 °C", "sat": "98 %", "peso": "61 kg", "talla": "1.60 m", "imc": "23.8"},
+             "medicamentos": [{"nombre": "Levotiroxina 50 mcg", "dosis": "1 tableta en ayunas", "indicacion": "Diario"}], "indicaciones": "Continuar tratamiento. Control de TSH en 3 meses.", "estudios": []},
+            {"id": "rq2", "ts": "2025-12-10", "tipo": "Laboratorio", "titulo": "Perfil tiroideo", "medico": "Lab. SedeSalud", "colegiatura": "—", "especialidad": "Laboratorio clínico", "estab": "Laboratorio SedeSalud", "sev": "Normal",
+             "motivo": "Control anual de función tiroidea.", "diagnostico": "TSH ligeramente elevada, T4 normal. Ajuste no requerido.", "examen": "Muestra en ayunas.", "signos": {"pa": "—", "fc": "—", "fr": "—", "temp": "—", "sat": "—", "peso": "60 kg", "talla": "1.60 m", "imc": "23.4"},
+             "medicamentos": [], "indicaciones": "Repetir perfil tiroideo en 6 meses.", "estudios": [{"t": "lab", "n": "Perfil tiroideo", "lab": "Laboratorio SedeSalud", "rows": [{"p": "TSH", "v": "4.8", "u": "µUI/mL", "r": "0.4 – 4.0", "e": "alto"}, {"p": "T4 libre", "v": "1.1", "u": "ng/dL", "r": "0.9 – 1.7", "e": "normal"}]}]},
+        ],
+    },
+    {
+        "user": {"dni": "61239847", "password": "diego12345", "role": "paciente", "nombres": "Diego Alonso", "apellidos": "Ramírez Castro", "extra": None,
+                 "correo": "diego.ramirez@correo.com", "telefono": "+51 956 222 333", "direccion": "Av. Arequipa 3120, Lince, Lima"},
+        "vitals": {"sangre": "O- (O negativo)", "alergias": [], "enfermedades": ["Hipertensión arterial"],
+                   "medicacion": ["Enalapril 10 mg"], "contacto": {"nombre": "Carmen Castro", "relacion": "Esposa", "telefono": "+51 956 444 555"}},
+        "token": {"code": "HMPQ-8D2K-5M3P", "duration_min": 30, "uses": 1, "uses_left": 1, "status": "activa"},
+        "history": [
+            {"id": "dr1", "ts": "2026-05-28", "tipo": "Consulta", "titulo": "Control de presión arterial", "medico": "Dr. Luis Tello Vega", "colegiatura": "CMP 41027", "especialidad": "Cardiología", "estab": "Clínica Internacional", "sev": "Leve",
+             "motivo": "Control de hipertensión. Sin síntomas.", "diagnostico": "Hipertensión arterial esencial controlada (I10).", "examen": "Ruidos cardiacos rítmicos, sin soplos.", "signos": {"pa": "128/82 mmHg", "fc": "74 lpm", "fr": "16 rpm", "temp": "36.6 °C", "sat": "98 %", "peso": "82 kg", "talla": "1.78 m", "imc": "25.9"},
+             "medicamentos": [{"nombre": "Enalapril 10 mg", "dosis": "1 tableta c/24 h", "indicacion": "Diario"}], "indicaciones": "Dieta baja en sodio. Control en 2 meses.", "estudios": []},
+            {"id": "dr2", "ts": "2025-10-15", "tipo": "Emergencia", "titulo": "Cefalea hipertensiva", "medico": "Dr. Luis Tello Vega", "colegiatura": "CMP 41027", "especialidad": "Medicina de Emergencia", "estab": "Clínica Internacional — Emergencias", "sev": "Grave",
+             "motivo": "Cefalea intensa con PA elevada.", "diagnostico": "Urgencia hipertensiva (I10) resuelta con manejo.", "examen": "PA 168/104 al ingreso, mejora tras tratamiento.", "signos": {"pa": "168/104 mmHg", "fc": "88 lpm", "fr": "18 rpm", "temp": "36.7 °C", "sat": "97 %", "peso": "83 kg", "talla": "1.78 m", "imc": "26.2"},
+             "medicamentos": [{"nombre": "Captopril 25 mg", "dosis": "Sublingual dosis única", "indicacion": "Crisis"}], "indicaciones": "Ajustar antihipertensivo. Control cardiológico.", "estudios": []},
+        ],
+    },
+]
 
 VITALS = {
     "sangre": "O+ (O positivo)",

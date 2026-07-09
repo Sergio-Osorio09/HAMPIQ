@@ -1,14 +1,35 @@
+import { Box } from '@/components/Box'
 import { Toggle } from '@/components/Toggle'
 import { s } from '@/lib/style'
 import { useStore } from '@/store/useStore'
 
 const PFIELD = 'width:100%;border:1.5px solid #e6eeed;border-radius:10px;padding:12px 14px;font-size:14px;background:#fbfcfc;'
 const PRIV = 'display:flex;align-items:center;gap:10px;border:1px solid #eaeeed;background:#fbfcfc;border-radius:11px;padding:13px 15px;cursor:pointer;font-size:13.5px;font-weight:600;color:#0f211f;'
+const MODAL_FIELD = 'width:100%;border:1.5px solid #d4e0de;border-radius:10px;padding:12px 14px;font-size:15px;background:#fff;'
+const FOCUS = 'border-color:#0d7d74;box-shadow:0 0 0 3px #0d7d7422;'
 
 export function Profile() {
-  const { profile, vitals, pgo, toggleProfile } = useStore()
-  const alergiasStr = vitals.alergias.join(', ')
-  const enfermedadesStr = vitals.enfermedades.join(', ')
+  const {
+    profile, vitals, session, history, pgo, toggleProfile,
+    openMfaModal, closeMfaModal, setMfaCode, submitMfaModal, mfaModal,
+    openPwModal, closePwModal, setPw, submitPw, pwModal, showToast,
+  } = useStore()
+  const alergiasStr = vitals.alergias.join(', ') || '—'
+  const enfermedadesStr = vitals.enfermedades.join(', ') || '—'
+  const nombre = session ? `${session.nombres} ${session.apellidos}` : ''
+  const iniciales = session ? ((session.nombres || ' ')[0] + (session.apellidos || ' ')[0]).toUpperCase() : 'HQ'
+
+  const descargarHistorial = () => {
+    const payload = { paciente: nombre, dni: session?.dni, generado: new Date().toISOString(), historial: history }
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `historial-hampiq-${session?.dni ?? 'paciente'}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+    showToast('Historial descargado como archivo JSON.', 'ok')
+  }
 
   return (
     <div data-testid="patient-profile" style={s('animation:hq-fade .35s ease both;max-width:820px;')}>
@@ -17,8 +38,8 @@ export function Profile() {
 
       <div style={s('background:#fff;border:1px solid #eaeeed;border-radius:18px;padding:24px;margin-bottom:16px;box-shadow:0 1px 2px rgba(15,33,31,.03);')}>
         <div style={s('display:flex;align-items:center;gap:16px;margin-bottom:22px;')}>
-          <div style={s('width:64px;height:64px;border-radius:50%;background:linear-gradient(150deg,#0d7d74,#0a5c55);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px;')}>JP</div>
-          <div style={s('flex:1;')}><div style={s('font-size:20px;font-weight:800;')}>Juan Carlos Pérez Quispe</div><div style={s('display:flex;align-items:center;gap:8px;font-size:13px;color:#8a9a98;')}>DNI 45872136 <span style={s('font-size:11px;font-weight:700;background:#e7f3f1;color:#0a5c55;padding:3px 8px;border-radius:6px;')}>✓ Verificado con RENIEC</span></div></div>
+          <div style={s('width:64px;height:64px;border-radius:50%;background:linear-gradient(150deg,#0d7d74,#0a5c55);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px;')}>{iniciales}</div>
+          <div style={s('flex:1;')}><div style={s('font-size:20px;font-weight:800;')}>{nombre}</div><div style={s('display:flex;align-items:center;gap:8px;font-size:13px;color:#8a9a98;')}>DNI {session?.dni} <span style={s('font-size:11px;font-weight:700;background:#e7f3f1;color:#0a5c55;padding:3px 8px;border-radius:6px;')}>✓ Verificado con RENIEC</span></div></div>
         </div>
         <div style={s('display:grid;grid-template-columns:1fr 1fr;gap:16px;')}>
           <div><label style={s('display:block;font-size:12px;font-weight:600;color:#8a9a98;margin-bottom:6px;')}>Correo electrónico</label><input value={profile.correo} readOnly style={s(PFIELD)} /></div>
@@ -40,10 +61,10 @@ export function Profile() {
         <div style={s('background:#fff;border:1px solid #eaeeed;border-radius:18px;padding:22px;box-shadow:0 1px 2px rgba(15,33,31,.03);')}>
           <div style={s('font-size:12.5px;font-weight:700;letter-spacing:.04em;color:#0f211f;margin-bottom:16px;')}>🔒 SEGURIDAD</div>
           <div style={s('display:flex;flex-direction:column;gap:8px;')}>
-            <button data-testid="profile-change-password" style={s('display:flex;align-items:center;justify-content:space-between;width:100%;border:1px solid #eaeeed;background:#fbfcfc;border-radius:11px;padding:13px 15px;cursor:pointer;font-size:13.5px;font-weight:600;color:#0f211f;')}>Cambiar contraseña <span style={s('color:#8a9a98;')}>→</span></button>
+            <button data-testid="profile-change-password" onClick={openPwModal} style={s('display:flex;align-items:center;justify-content:space-between;width:100%;border:1px solid #eaeeed;background:#fbfcfc;border-radius:11px;padding:13px 15px;cursor:pointer;font-size:13.5px;font-weight:600;color:#0f211f;')}>Cambiar contraseña <span style={s('color:#8a9a98;')}>→</span></button>
             <div style={s('display:flex;align-items:center;justify-content:space-between;border:1px solid #eaeeed;border-radius:11px;padding:13px 15px;')}>
-              <div><div style={s('font-size:13.5px;font-weight:600;')}>Verificación en dos pasos</div><div style={s('font-size:11.5px;color:#8a9a98;')}>Código adicional al iniciar sesión</div></div>
-              <Toggle on={profile.mfa} onClick={() => toggleProfile('mfa')} testId="profile-mfa-toggle" />
+              <div><div style={s('font-size:13.5px;font-weight:600;')}>Verificación en dos pasos</div><div style={s('font-size:11.5px;color:#8a9a98;')}>{profile.mfa ? 'Activa · se pedirá un código al iniciar sesión' : 'Código adicional al iniciar sesión'}</div></div>
+              <Toggle on={profile.mfa} onClick={openMfaModal} testId="profile-mfa-toggle" />
             </div>
             <button onClick={() => pgo('audit')} style={s('display:flex;align-items:center;justify-content:space-between;width:100%;border:1px solid #eaeeed;background:#fbfcfc;border-radius:11px;padding:13px 15px;cursor:pointer;font-size:13.5px;font-weight:600;color:#0f211f;')}>Sesiones y dispositivos <span style={s('color:#8a9a98;')}>→</span></button>
           </div>
@@ -63,12 +84,69 @@ export function Profile() {
       <div style={s('background:#fff;border:1px solid #eaeeed;border-radius:18px;padding:22px;box-shadow:0 1px 2px rgba(15,33,31,.03);')}>
         <div style={s('font-size:12.5px;font-weight:700;letter-spacing:.04em;color:#0f211f;margin-bottom:16px;')}>🛡️ PRIVACIDAD Y DATOS</div>
         <div style={s('display:grid;grid-template-columns:1fr 1fr;gap:10px;')}>
-          <button style={s(PRIV)}>📥 Descargar mi historial</button>
-          <button style={s(PRIV)}>📋 Gestionar consentimientos</button>
-          <button style={s(PRIV)}>🚑 Configurar modo emergencia</button>
-          <button style={s('display:flex;align-items:center;gap:10px;border:1px solid #f0d0d4;background:#fff;border-radius:11px;padding:13px 15px;cursor:pointer;font-size:13.5px;font-weight:600;color:#c0202f;')}>⚠️ Desactivar cuenta</button>
+          <button data-testid="profile-download" onClick={descargarHistorial} style={s(PRIV)}>📥 Descargar mi historial</button>
+          <button onClick={() => showToast('Aún no tienes consentimientos activos por gestionar.', 'info')} style={s(PRIV)}>📋 Gestionar consentimientos</button>
+          <button onClick={() => pgo('card')} style={s(PRIV)}>🚑 Configurar modo emergencia</button>
+          <button onClick={() => showToast('La desactivación de cuenta requiere confirmación por correo (demo).', 'info')} style={s('display:flex;align-items:center;gap:10px;border:1px solid #f0d0d4;background:#fff;border-radius:11px;padding:13px 15px;cursor:pointer;font-size:13.5px;font-weight:600;color:#c0202f;')}>⚠️ Desactivar cuenta</button>
         </div>
       </div>
+
+      {pwModal && (
+        <div onClick={closePwModal} style={s('position:fixed;inset:0;background:rgba(15,33,31,.45);display:flex;align-items:center;justify-content:center;z-index:60;padding:20px;')}>
+          <div data-testid="pw-modal" onClick={(e) => e.stopPropagation()} style={s('background:#fff;border-radius:18px;padding:26px;width:100%;max-width:420px;box-shadow:0 30px 70px -20px rgba(10,59,55,.4);animation:hq-pop .25s ease both;')}>
+            <h2 style={s('font-size:20px;font-weight:800;margin:0 0 4px;')}>Cambiar contraseña</h2>
+            <p style={s('font-size:13.5px;color:#516160;margin:0 0 20px;')}>Ingresa tu contraseña actual y la nueva (mínimo 8 caracteres).</p>
+            <label style={s('display:block;font-size:13px;font-weight:600;margin-bottom:7px;')}>Contraseña actual</label>
+            <Box as="input" data-testid="pw-actual" type="password" value={pwModal.actual} onChange={(e) => setPw('actual', e.target.value)} css={MODAL_FIELD + 'margin-bottom:14px;'} focus={FOCUS} />
+            <label style={s('display:block;font-size:13px;font-weight:600;margin-bottom:7px;')}>Nueva contraseña</label>
+            <Box as="input" data-testid="pw-nueva" type="password" value={pwModal.nueva} onChange={(e) => setPw('nueva', e.target.value)} css={MODAL_FIELD + 'margin-bottom:14px;'} focus={FOCUS} />
+            <label style={s('display:block;font-size:13px;font-weight:600;margin-bottom:7px;')}>Confirmar nueva contraseña</label>
+            <Box as="input" data-testid="pw-confirma" type="password" value={pwModal.confirma} onChange={(e) => setPw('confirma', e.target.value)} css={MODAL_FIELD + 'margin-bottom:18px;'} focus={FOCUS} />
+            {pwModal.error && <div style={s('background:#fdeaec;border:1px solid #f5c9ce;color:#c0202f;font-size:13px;padding:10px 13px;border-radius:9px;margin-bottom:14px;')}><span data-testid="pw-error">{pwModal.error}</span></div>}
+            <div style={s('display:flex;gap:10px;')}>
+              <button onClick={closePwModal} style={s('flex:1;border:1.5px solid #d4e0de;background:#fff;color:#516160;font-size:14px;font-weight:600;padding:12px;border-radius:10px;cursor:pointer;')}>Cancelar</button>
+              <button data-testid="pw-submit" onClick={submitPw} disabled={pwModal.loading} style={s('flex:1;border:none;background:#0d7d74;color:#fff;font-size:14px;font-weight:700;padding:12px;border-radius:10px;cursor:pointer;')}>{pwModal.loading ? 'Guardando…' : 'Guardar'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {mfaModal && (
+        <div onClick={closeMfaModal} style={s('position:fixed;inset:0;background:rgba(15,33,31,.45);display:flex;align-items:center;justify-content:center;z-index:60;padding:20px;')}>
+          <div data-testid="mfa-modal" onClick={(e) => e.stopPropagation()} style={s('background:#fff;border-radius:18px;padding:26px;width:100%;max-width:420px;box-shadow:0 30px 70px -20px rgba(10,59,55,.4);animation:hq-pop .25s ease both;')}>
+            {mfaModal.mode === 'enroll' ? (
+              <>
+                <h2 style={s('font-size:20px;font-weight:800;margin:0 0 4px;')}>Activar verificación en dos pasos</h2>
+                <p style={s('font-size:13.5px;color:#516160;margin:0 0 18px;')}>Escanea el código QR con tu app (Google Authenticator, Authy…) e ingresa el código de 6 dígitos para confirmar.</p>
+                {mfaModal.loading && !mfaModal.qr
+                  ? <div style={s('text-align:center;color:#0d7d74;font-weight:600;padding:30px;')}>Generando código…</div>
+                  : (
+                    <>
+                      {mfaModal.qr && <div style={s('display:flex;justify-content:center;margin-bottom:14px;')}><img src={mfaModal.qr} alt="QR MFA" width={180} height={180} style={s('border:1px solid #eaeeed;border-radius:12px;')} /></div>}
+                      {mfaModal.secret && <div style={s('text-align:center;font-size:12px;color:#8a9a98;margin-bottom:16px;')}>o ingresa la clave manual:<br /><strong data-testid="mfa-secret" style={s("font-family:'JetBrains Mono',monospace;font-size:13px;color:#0f211f;word-break:break-all;")}>{mfaModal.secret}</strong></div>}
+                    </>
+                  )}
+                <label style={s('display:block;font-size:13px;font-weight:600;margin-bottom:7px;')}>Código de 6 dígitos</label>
+                <Box as="input" data-testid="mfa-modal-code" value={mfaModal.code} onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" maxLength={6} placeholder="000000"
+                  css={MODAL_FIELD + "font-family:'JetBrains Mono',monospace;letter-spacing:.3em;text-align:center;font-size:20px;margin-bottom:16px;"} focus={FOCUS} />
+              </>
+            ) : (
+              <>
+                <h2 style={s('font-size:20px;font-weight:800;margin:0 0 4px;')}>Desactivar verificación en dos pasos</h2>
+                <p style={s('font-size:13.5px;color:#516160;margin:0 0 18px;')}>Ingresa un código actual de tu app para confirmar la desactivación.</p>
+                <label style={s('display:block;font-size:13px;font-weight:600;margin-bottom:7px;')}>Código de 6 dígitos</label>
+                <Box as="input" data-testid="mfa-modal-code" value={mfaModal.code} onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" maxLength={6} placeholder="000000"
+                  css={MODAL_FIELD + "font-family:'JetBrains Mono',monospace;letter-spacing:.3em;text-align:center;font-size:20px;margin-bottom:16px;"} focus={FOCUS} />
+              </>
+            )}
+            {mfaModal.error && <div style={s('background:#fdeaec;border:1px solid #f5c9ce;color:#c0202f;font-size:13px;padding:10px 13px;border-radius:9px;margin-bottom:14px;')}><span data-testid="mfa-modal-error">{mfaModal.error}</span></div>}
+            <div style={s('display:flex;gap:10px;')}>
+              <button onClick={closeMfaModal} style={s('flex:1;border:1.5px solid #d4e0de;background:#fff;color:#516160;font-size:14px;font-weight:600;padding:12px;border-radius:10px;cursor:pointer;')}>Cancelar</button>
+              <button data-testid="mfa-modal-submit" onClick={submitMfaModal} disabled={mfaModal.loading} style={s('flex:1;border:none;background:#0d7d74;color:#fff;font-size:14px;font-weight:700;padding:12px;border-radius:10px;cursor:pointer;')}>{mfaModal.loading ? 'Procesando…' : (mfaModal.mode === 'enroll' ? 'Activar' : 'Desactivar')}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

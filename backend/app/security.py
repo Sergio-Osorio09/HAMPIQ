@@ -3,6 +3,7 @@ import base64
 import hashlib
 import hmac
 import os
+import secrets
 import time
 
 import jwt
@@ -34,9 +35,17 @@ def verify_password(password: str, stored: str) -> bool:
 
 def create_access_token(dni: str, role: str) -> str:
     now = int(time.time())
-    payload = {"sub": dni, "role": role, "iat": now, "exp": now + JWT_EXPIRE_MIN * 60}
+    payload = {
+        "sub": dni, "role": role, "iat": now, "exp": now + JWT_EXPIRE_MIN * 60,
+        "jti": secrets.token_hex(16),  # identificador único → permite revocar el token (logout)
+    }
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALG)
 
 
 def decode_token(token: str) -> dict:
     return jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALG])
+
+
+def new_csrf_token() -> str:
+    """Token anti-CSRF para el patrón double-submit (cookie legible + header)."""
+    return secrets.token_urlsafe(24)

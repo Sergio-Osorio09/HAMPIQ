@@ -27,5 +27,11 @@ public abstract class TestBase
         // sin editar appsettings.json: HAMPIQ_HEADLESS=1.
         if (Environment.GetEnvironmentVariable("HAMPIQ_HEADLESS") == "1")
             Settings.Headless = true;
+
+        // Permite apuntar a otra URL del frontend (p. ej. otro puerto de Vite) sin
+        // editar appsettings.json: HAMPIQ_BASE_URL=http://localhost:5174.
+        var baseUrl = Environment.GetEnvironmentVariable("HAMPIQ_BASE_URL");
+        if (!string.IsNullOrWhiteSpace(baseUrl))
+            Settings.BaseUrl = baseUrl;
     }
 }

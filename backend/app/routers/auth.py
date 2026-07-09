@@ -1,19 +1,28 @@
 import re
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
-from .. import models, schemas, serializers
+from .. import mfa, models, schemas, serializers
+from ..cookies import clear_session_cookies, set_session_cookies
 from ..database import get_db
-from ..deps import get_current_user
+from ..deps import deny_jti, get_current_user
 from ..ratelimit import rate_limit
-from ..security import create_access_token, hash_password, verify_password
+from ..security import create_access_token, decode_token, hash_password, verify_password
 
 router = APIRouter(prefix="/api", tags=["auth"])
 
 # Hash "señuelo": cuando el DNI no existe, igualamos el coste de verificación para
 # no revelar por temporización si una cuenta existe (anti-enumeración de usuarios).
 _DUMMY_HASH = hash_password("hampiq-dummy-password-no-account")
+
+
+def _issue_session(response: Response, user: models.User) -> dict:
+    """Emite la sesión: cookie HttpOnly (navegador) y también el token en el cuerpo
+    (clientes de API / pruebas). El frontend ignora el token del cuerpo y usa la cookie."""
+    token = create_access_token(user.dni, user.role)
+    csrf = set_session_cookies(response, token)
+    return {"token": token, "csrf": csrf, "user": serializers.user_out(user)}
 
 
 @router.get("/reniec/{dni}")
@@ -27,7 +36,7 @@ def reniec_lookup(dni: str, db: Session = Depends(get_db), _rl: None = Depends(r
 
 
 @router.post("/auth/register")
-def register(body: schemas.RegisterRequest, db: Session = Depends(get_db), _rl: None = Depends(rate_limit("register", 10, 60))):
+def register(body: schemas.RegisterRequest, response: Response, db: Session = Depends(get_db), _rl: None = Depends(rate_limit("register", 10, 60))):
     dni = body.dni.strip()
     if not re.fullmatch(r"\d{8}", dni):
         raise HTTPException(status_code=400, detail="El DNI debe tener exactamente 8 dígitos.")
@@ -39,16 +48,24 @@ def register(body: schemas.RegisterRequest, db: Session = Depends(get_db), _rl: 
     if not r:
         raise HTTPException(status_code=404, detail="No se encontraron datos para este DNI en RENIEC.")
     if db.query(models.User).filter(models.User.dni == dni).first():
-        raise HTTPException(status_code=409, detail="Ya existe una cuenta asociada a este DNI. Inicia sesión.")
-    user = models.User(dni=dni, password_hash=hash_password(body.password), role="paciente", nombres=r.nombres, apellidos=r.apellidos)
+        # Anti-enumeración: no revelamos que la cuenta ya existe (ni con un status ni
+        # con un mensaje distintivo). Se responde con un error genérico de registro.
+        raise HTTPException(status_code=400, detail="No se pudo completar el registro con los datos proporcionados. Si ya tienes una cuenta, inicia sesión.")
+    user = models.User(
+        dni=dni, password_hash=hash_password(body.password), role="paciente",
+        nombres=r.nombres, apellidos=r.apellidos, correo=body.correo, telefono=body.telefono,
+    )
     db.add(user)
     db.commit()
     db.refresh(user)
-    return {"token": create_access_token(user.dni, user.role), "user": serializers.user_out(user)}
+    # El paciente nuevo aún no tiene datos vitales cargados (los ingresa un médico con
+    # concesión, o se muestran vacíos en su Tarjeta de emergencia). No se siembran aquí:
+    # así se preserva el aislamiento entre pacientes (no hereda datos de nadie).
+    return _issue_session(response, user)
 
 
 @router.post("/auth/login")
-def login(body: schemas.LoginRequest, db: Session = Depends(get_db), _rl: None = Depends(rate_limit("login", 20, 60))):
+def login(body: schemas.LoginRequest, response: Response, db: Session = Depends(get_db), _rl: None = Depends(rate_limit("login", 20, 60))):
     user = db.query(models.User).filter(models.User.dni == body.dni.strip()).first()
     # Verificamos siempre (contra un hash señuelo si el usuario no existe) para que
     # el tiempo de respuesta no delate la existencia de la cuenta.
@@ -57,7 +74,41 @@ def login(body: schemas.LoginRequest, db: Session = Depends(get_db), _rl: None =
         raise HTTPException(status_code=401, detail="DNI o contraseña incorrectos.")
     if not verify_password(body.password, user.password_hash):
         raise HTTPException(status_code=401, detail="DNI o contraseña incorrectos.")
-    return {"token": create_access_token(user.dni, user.role), "user": serializers.user_out(user)}
+    if user.mfa_enabled:
+        # No se entrega la sesión: se pide el segundo factor con un reto efímero.
+        return {"mfaRequired": True, "challenge": mfa.issue_challenge(user.dni)}
+    return _issue_session(response, user)
+
+
+@router.post("/auth/login/mfa")
+def login_mfa(body: schemas.MfaLoginRequest, response: Response, db: Session = Depends(get_db), _rl: None = Depends(rate_limit("login", 20, 60))):
+    dni = mfa.verify_challenge(body.challenge)
+    if not dni:
+        raise HTTPException(status_code=401, detail="El reto de verificación expiró. Inicia sesión de nuevo.")
+    user = db.query(models.User).filter(models.User.dni == dni).first()
+    if not user or not user.mfa_enabled or not mfa.verify_code(user.mfa_secret, body.code):
+        raise HTTPException(status_code=401, detail="Código de verificación incorrecto.")
+    return _issue_session(response, user)
+
+
+@router.post("/auth/logout")
+def logout(request: Request, response: Response, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+    """Invalida la sesión del lado del servidor: mete el jti del token en la denylist
+    (el JWT deja de servir aunque no haya expirado) y borra las cookies."""
+    from .. import config
+    raw = None
+    if authorization and authorization.lower().startswith("bearer "):
+        raw = authorization.split(" ", 1)[1]
+    else:
+        raw = request.cookies.get(config.SESSION_COOKIE)
+    if raw:
+        try:
+            deny_jti(db, decode_token(raw))
+            db.commit()
+        except Exception:
+            db.rollback()  # token ya inválido/expirado: nada que revocar
+    clear_session_cookies(response)
+    return {"ok": True}
 
 
 @router.get("/me")

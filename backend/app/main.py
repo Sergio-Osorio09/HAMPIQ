@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import CORS_ORIGINS
 from .database import Base, SessionLocal, engine
-from .routers import admin, audit, auth, catalog, clinical, emergency, tokens
+from .routers import account, admin, audit, auth, catalog, clinical, emergency, mfa, tokens
 from .seed import seed_if_empty
 
 
@@ -47,7 +47,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for module in (auth, catalog, tokens, clinical, audit, emergency, admin):
+for module in (auth, account, mfa, catalog, tokens, clinical, audit, emergency, admin):
     app.include_router(module.router)
 
 

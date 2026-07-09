@@ -5,6 +5,18 @@
 
 Este documento explica **todo** lo que hicimos: qué herramientas usamos (las mismas de las guías de laboratorio de Selenium), cómo está estructurado el proyecto de pruebas, qué hace cada caso de prueba **en función de las pantallas reales de HAMPIQ**, y cómo ejecutarlo paso a paso.
 
+> **Actualización (avance del proyecto).** Los 4 defectos (BUG-001…004) y las 3 vulnerabilidades
+> (VULN-001…003) que estas pruebas reproducían **se corrigieron**. Por eso los tests de las categorías
+> `Defectos` y `Seguridad` ahora **pasan en verde** (quedan como pruebas de regresión que verifican el
+> arreglo). Además se añadió **CP-16 · multi-paciente** (el médico valida el token de otra paciente y
+> ve *su* historial). Total: **21 pruebas, todas en verde**. Detalle de los arreglos en el commit del
+> avance (logout real con denylist de JWT, MFA/TOTP real, sesión en cookie HttpOnly + CSRF, registro
+> anti-enumeración y acceso rápido que ya no inicia sesión sin credenciales).
+>
+> Requisitos para correrlas: backend en `:8000` con `HAMPIQ_DEMO_EMERGENCY=1` (y, recomendado,
+> `HAMPIQ_DISABLE_RATELIMIT=1` porque todas las peticiones salen del proxy con la misma IP) + frontend
+> en `:5173`. Los tests de MFA usan la cuenta sembrada de Rosa (`72645108` / `rosa12345`).
+
 ---
 
 ## 1. ¿Qué estamos probando?

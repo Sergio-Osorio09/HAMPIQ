@@ -14,6 +14,12 @@ class User(Base):
     nombres = Column(String, nullable=False)
     apellidos = Column(String, nullable=False)
     extra = Column(String, nullable=True)  # colegiatura para médicos
+    correo = Column(String, nullable=True)
+    telefono = Column(String, nullable=True)
+    direccion = Column(String, nullable=True)
+    # MFA (TOTP): el secreto se guarda cifrable en producción; aquí en claro (demo local).
+    mfa_secret = Column(String, nullable=True)
+    mfa_enabled = Column(Boolean, default=False, nullable=False)
 
 
 class ReniecRecord(Base):
@@ -125,6 +131,19 @@ class SessionDevice(Base):
     lugar = Column(String, nullable=True)
     actual = Column(Boolean, default=False)
     ultimo = Column(String, nullable=True)
+
+
+class TokenDenylist(Base):
+    """JTIs de JWT invalidados por «cerrar sesión» (logout server-side).
+
+    El JWT es stateless; para que «Cerrar sesión» invalide de verdad el token
+    (y no siga válido hasta `exp`), su `jti` se inserta aquí y `get_current_user`
+    rechaza cualquier token cuyo `jti` esté en esta lista. Los `jti` vencidos se
+    purgan de forma perezosa (su `exp` ya pasó, el token no serviría igualmente).
+    """
+    __tablename__ = "jwt_denylist"
+    jti = Column(String, primary_key=True)
+    exp = Column(DateTime(timezone=True), nullable=False)
 
 
 class Grant(Base):

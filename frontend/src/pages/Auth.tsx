@@ -6,9 +6,10 @@ const FIELD = 'width:100%;border:1.5px solid #d4e0de;border-radius:10px;padding:
 const FOCUS = 'border-color:#0d7d74;box-shadow:0 0 0 3px #0d7d7422;'
 
 export function Auth() {
-  const { authMode, reg, login, setReg, validarDni, crearCuenta, setLogin, doLogin, goHome } = useStore()
+  const { authMode, reg, login, setReg, validarDni, crearCuenta, setLogin, doLogin, goHome, submitMfaLogin, cancelMfaLogin } = useStore()
   const isRegister = authMode === 'register'
-  const isLogin = authMode === 'login'
+  const mfaStep = authMode === 'login' && !!login.mfaChallenge
+  const isLogin = authMode === 'login' && !mfaStep
 
   return (
     <div style={s('min-height:100vh;display:flex;')}>
@@ -107,6 +108,26 @@ export function Auth() {
               </div>
 
               <div style={s('text-align:center;margin-top:22px;font-size:14px;color:#516160;')}>¿No tienes cuenta? <button onClick={() => useStore.setState({ authMode: 'register' })} style={s('border:none;background:transparent;color:#0d7d74;font-weight:700;cursor:pointer;font-size:14px;')}>Crea una</button></div>
+            </div>
+          )}
+
+          {mfaStep && (
+            <div data-testid="mfa-challenge">
+              <h1 style={s('font-size:28px;font-weight:800;letter-spacing:-.02em;margin:0 0 6px;')}>Verificación en dos pasos</h1>
+              <p style={s('font-size:14.5px;color:#516160;margin:0 0 26px;')}>Ingresa el código de 6 dígitos de tu app de autenticación (Google Authenticator, Authy, etc.).</p>
+
+              <label style={s('display:block;font-size:13px;font-weight:600;margin-bottom:7px;')}>Código de verificación</label>
+              <Box as="input" data-testid="mfa-code" value={login.mfaCode} onChange={(e) => setLogin('mfaCode', e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" maxLength={6} placeholder="000000"
+                css="width:100%;border:1.5px solid #d4e0de;border-radius:10px;padding:14px;font-size:22px;font-family:'JetBrains Mono',monospace;letter-spacing:.35em;text-align:center;margin-bottom:18px;background:#fff;" focus={FOCUS} />
+              <button data-testid="mfa-submit" onClick={submitMfaLogin} disabled={login.mfaPending} style={s('width:100%;border:none;background:#0d7d74;color:#fff;font-size:15.5px;font-weight:700;padding:14px;border-radius:11px;cursor:pointer;box-shadow:0 12px 24px -10px #0d7d74cc;')}>
+                {login.mfaPending ? 'Verificando…' : 'Verificar e ingresar'}
+              </button>
+
+              {login.mfaError && (
+                <div style={s('background:#fdeaec;border:1px solid #f5c9ce;color:#c0202f;font-size:13px;font-weight:500;padding:11px 14px;border-radius:10px;margin-top:14px;display:flex;align-items:center;gap:8px;')}><span style={s('font-weight:700;')}>!</span><span data-testid="mfa-error">{login.mfaError}</span></div>
+              )}
+
+              <div style={s('text-align:center;margin-top:22px;font-size:14px;color:#516160;')}><button onClick={cancelMfaLogin} style={s('border:none;background:transparent;color:#0d7d74;font-weight:700;cursor:pointer;font-size:14px;')}>← Volver</button></div>
             </div>
           )}
 
