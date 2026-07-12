@@ -1,5 +1,6 @@
 import { Box } from '@/components/Box'
 import { s } from '@/lib/style'
+import { useIsMobile } from '@/lib/useMediaQuery'
 import { useStore } from '@/store/useStore'
 
 const FIELD = 'width:100%;border:1.5px solid #d4e0de;border-radius:10px;padding:13px 14px;font-size:15px;background:#fff;'
@@ -7,13 +8,14 @@ const FOCUS = 'border-color:#0d7d74;box-shadow:0 0 0 3px #0d7d7422;'
 
 export function Auth() {
   const { authMode, reg, login, setReg, validarDni, crearCuenta, setLogin, doLogin, goHome, submitMfaLogin, cancelMfaLogin } = useStore()
+  const isMobile = useIsMobile()
   const isRegister = authMode === 'register'
   const mfaStep = authMode === 'login' && !!login.mfaChallenge
   const isLogin = authMode === 'login' && !mfaStep
 
   return (
     <div style={s('min-height:100vh;display:flex;')}>
-      <div style={s('flex:1;background:linear-gradient(160deg,#0f211f,#0a3b37);color:#fff;padding:48px 56px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;max-width:46%;')}>
+      <div style={s(`flex:1;background:linear-gradient(160deg,#0f211f,#0a3b37);color:#fff;padding:48px 56px;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;max-width:46%;${isMobile ? 'display:none;' : 'display:flex;'}`)}>
         <div style={s('position:absolute;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,#0d7d7455,transparent 70%);top:-120px;right:-120px;')} />
         <button onClick={goHome} style={s('display:flex;align-items:center;gap:10px;background:transparent;border:none;cursor:pointer;align-self:flex-start;z-index:1;')}>
           <div style={s('width:34px;height:34px;border-radius:10px;background:linear-gradient(150deg,#0d7d74,#0a5c55);display:flex;align-items:center;justify-content:center;position:relative;')}>
@@ -34,8 +36,16 @@ export function Auth() {
         <div style={s('z-index:1;font-size:12px;color:#6f9b96;')}>Universidad Nacional Mayor de San Marcos · Hampiq v1.0</div>
       </div>
 
-      <div className="hq-scroll" style={s('flex:1;display:flex;align-items:center;justify-content:center;padding:40px;overflow-y:auto;')}>
+      <div className="hq-scroll" style={s(`flex:1;display:flex;align-items:center;justify-content:center;overflow-y:auto;${isMobile ? 'padding:24px 18px;' : 'padding:40px;'}`)}>
         <div style={s('width:100%;max-width:420px;animation:hq-fade .4s ease both;')}>
+          {isMobile && (
+            <button onClick={goHome} style={s('display:flex;align-items:center;gap:9px;background:transparent;border:none;cursor:pointer;padding:0;margin-bottom:22px;')}>
+              <span style={s('width:30px;height:30px;border-radius:9px;background:linear-gradient(150deg,#0d7d74,#0a5c55);display:flex;align-items:center;justify-content:center;position:relative;flex:none;')}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 3v18M3 12h18" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" /></svg>
+              </span>
+              <span style={s('font-size:17px;font-weight:800;color:#0f211f;')}>Hampiq</span>
+            </button>
+          )}
 
           {isRegister && (
             <div>

@@ -3,7 +3,8 @@ import { useStore } from '@/store/useStore'
 import { computeAuditView, computeLiveTokens } from '@/store/selectors'
 
 export function Dashboard() {
-  const { tokens, audit, now, history, vitals, pgo, copiarToken, revocarToken } = useStore()
+  const { tokens, audit, now, history, vitals, pgo, copiarToken, revocarToken, session } = useStore()
+  const nombre = session ? `${session.nombres} ${session.apellidos}` : ''
   const liveTokens = computeLiveTokens(tokens, now)
   const activeToken = liveTokens.find((t) => t.isActiva) || null
   const tokensActivos = liveTokens.filter((t) => t.isActiva).length
@@ -13,15 +14,15 @@ export function Dashboard() {
 
   return (
     <div data-testid="patient-dashboard" style={s('animation:hq-fade .35s ease both;')}>
-      <div style={s('display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:26px;')}>
+      <div style={s('display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:26px;')}>
         <div>
           <div style={s('font-size:13.5px;color:#516160;font-weight:500;margin-bottom:4px;')}>Buen día,</div>
-          <h1 style={s('font-size:30px;font-weight:800;letter-spacing:-.025em;margin:0;')}>Juan Carlos Pérez</h1>
+          <h1 style={s('font-size:30px;font-weight:800;letter-spacing:-.025em;margin:0;')}>{nombre}</h1>
         </div>
         <button onClick={() => pgo('share')} style={s('border:none;background:#0d7d74;color:#fff;font-size:14.5px;font-weight:700;padding:12px 20px;border-radius:11px;cursor:pointer;box-shadow:0 10px 22px -10px #0d7d74cc;display:flex;align-items:center;gap:8px;')}>＋ Compartir mi historial</button>
       </div>
 
-      <div style={s('display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:18px;')}>
+      <div className="hq-grid" style={s('display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:18px;')}>
         <div style={s('background:#fff;border:1px solid #eaeeed;border-radius:16px;padding:20px;box-shadow:0 1px 2px rgba(15,33,31,.03);')}>
           <div style={s('font-size:13px;color:#516160;font-weight:500;margin-bottom:10px;')}>Tokens activos</div>
           <div style={s('font-size:32px;font-weight:800;letter-spacing:-.02em;color:#0d7d74;')}>{tokensActivos}</div>
@@ -39,7 +40,7 @@ export function Dashboard() {
         </div>
       </div>
 
-      <div style={s('display:grid;grid-template-columns:1.4fr 1fr;gap:16px;')}>
+      <div className="hq-grid" style={s('display:grid;grid-template-columns:1.4fr 1fr;gap:16px;')}>
         <div style={s('background:#0f211f;border-radius:18px;padding:24px;color:#fff;position:relative;overflow:hidden;')}>
           <div style={s('position:absolute;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,#0d7d7444,transparent 70%);top:-80px;right:-60px;')} />
           <div style={s('display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;position:relative;')}>

@@ -18,6 +18,11 @@ export default defineConfig({
     },
   },
   server: {
+    // Permite servir la app a través de un túnel de Cloudflare (URLs
+    // *.trycloudflare.com) sin el bloqueo de host de Vite. Solo afecta a hosts
+    // remotos; localhost/127.0.0.1 siguen permitidos siempre. Para compartir:
+    //   cloudflared tunnel --url http://localhost:5174
+    allowedHosts: ['.trycloudflare.com'],
     proxy: {
       '/api': { target: API_TARGET, changeOrigin: true },
     },

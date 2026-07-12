@@ -41,7 +41,7 @@ export function EventModal() {
         </div>
 
         <div style={s('padding:24px 28px;')}>
-          <div style={s('display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px;')}>
+          <div className="hq-grid" style={s('display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px;')}>
             <div style={s(CARD)}>
               <div style={s(SECTION_LABEL)}>MOTIVO DE CONSULTA</div>
               <div style={s('font-size:13.5px;line-height:1.55;color:#3a4a48;')}>{e.motivo}</div>
@@ -60,7 +60,7 @@ export function EventModal() {
           {hasSignos && (
             <div style={s(CARD + 'margin-bottom:16px;')}>
               <div style={s('font-size:11.5px;font-weight:700;color:#8a9a98;letter-spacing:.04em;margin-bottom:14px;')}>SIGNOS VITALES</div>
-              <div style={s('display:grid;grid-template-columns:repeat(3,1fr);gap:14px;')}>
+              <div className="hq-grid-2" style={s('display:grid;grid-template-columns:repeat(3,1fr);gap:14px;')}>
                 {signosList.map((sv, i) => (
                   <div key={i} style={s('background:#f7faf9;border-radius:10px;padding:12px 14px;')}><div style={s('font-size:11.5px;color:#8a9a98;margin-bottom:3px;')}>{sv.k}</div><div style={s("font-size:16px;font-weight:700;font-family:'JetBrains Mono',monospace;")}>{sv.v}</div></div>
                 ))}
@@ -135,12 +135,12 @@ export function EventModal() {
                       <div style={s('display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #f0f3f2;')}>
                         <div style={s('display:flex;align-items:center;gap:10px;')}><span style={s('font-size:18px;')}>🧪</span><div><div style={s('font-size:14.5px;font-weight:700;')}>{st.n}</div><div style={s('font-size:12px;color:#8a9a98;')}>{st.lab}</div></div></div>
                       </div>
-                      <div style={s('padding:6px 18px 14px;')}>
-                        <div style={s('display:grid;grid-template-columns:1.4fr 1fr 1fr 0.9fr;gap:10px;padding:12px 6px;font-size:10.5px;font-weight:700;color:#a3b1af;letter-spacing:.04em;border-bottom:1px solid #f0f3f2;')}><span>PARÁMETRO</span><span>RESULTADO</span><span>REFERENCIA</span><span style={s('text-align:right;')}>ESTADO</span></div>
+                      <div className="hq-xscroll" style={s('padding:6px 18px 14px;')}>
+                        <div className="hq-xmin" style={s('display:grid;grid-template-columns:1.4fr 1fr 1fr 0.9fr;gap:10px;padding:12px 6px;font-size:10.5px;font-weight:700;color:#a3b1af;letter-spacing:.04em;border-bottom:1px solid #f0f3f2;')}><span>PARÁMETRO</span><span>RESULTADO</span><span>REFERENCIA</span><span style={s('text-align:right;')}>ESTADO</span></div>
                         {st.rows.map((r, ri) => {
                           const c = EST_C[r.e] || EST_C.normal
                           return (
-                            <div key={ri} style={s('display:grid;grid-template-columns:1.4fr 1fr 1fr 0.9fr;gap:10px;padding:11px 6px;border-bottom:1px solid #f5f7f6;align-items:center;')}>
+                            <div key={ri} className="hq-xmin" style={s('display:grid;grid-template-columns:1.4fr 1fr 1fr 0.9fr;gap:10px;padding:11px 6px;border-bottom:1px solid #f5f7f6;align-items:center;')}>
                               <span style={s('font-size:13px;font-weight:600;')}>{r.p}</span>
                               <span style={s("font-size:13.5px;font-weight:700;font-family:'JetBrains Mono',monospace;")}>{r.v} {r.u}</span>
                               <span style={s("font-size:12.5px;color:#8a9a98;font-family:'JetBrains Mono',monospace;")}>{r.r}</span>

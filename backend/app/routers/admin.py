@@ -1,11 +1,16 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from .. import models, serializers
 from ..database import get_db
 from ..deps import require_role
+from ..util import now_utc
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
+
+
+def _ip(request: Request) -> str | None:
+    return request.client.host if request.client else None
 
 
 @router.get("/users")
@@ -21,3 +26,40 @@ def all_tokens(user: models.User = Depends(require_role("admin")), db: Session =
 @router.get("/audit")
 def all_audit(user: models.User = Depends(require_role("admin")), db: Session = Depends(get_db)):
     return [serializers.audit_out(a) for a in db.query(models.AuditEntry).order_by(models.AuditEntry.ts.desc()).all()]
+
+
+@router.post("/tokens/{code}/revoke")
+def admin_revoke_token(code: str, request: Request, user: models.User = Depends(require_role("admin")), db: Session = Depends(get_db)):
+    """El admin puede revocar cualquier token del sistema (no solo los propios)."""
+    t = db.query(models.Token).filter(models.Token.code == code).first()
+    if not t:
+        raise HTTPException(status_code=404, detail="Token no encontrado.")
+    t.status = "revocada"
+    db.add(models.AuditEntry(
+        ts=now_utc(), patient_dni=t.patient_dni, actor=f"{user.nombres} {user.apellidos}", actor_dni=user.dni,
+        rol="admin", accion="Revocó token médico (administración)", ref=code, ip=_ip(request), disp="Web · Admin",
+    ))
+    db.commit()
+    db.refresh(t)
+    return serializers.token_out(t)
+
+
+@router.post("/users/{dni}/toggle-active")
+def admin_toggle_user(dni: str, request: Request, user: models.User = Depends(require_role("admin")), db: Session = Depends(get_db)):
+    """Habilita/deshabilita una cuenta. Un admin no puede deshabilitarse a sí mismo
+    (evita quedar bloqueado). Al deshabilitar, la sesión del usuario muere en su
+    siguiente petición (ver `get_current_user`)."""
+    if dni == user.dni:
+        raise HTTPException(status_code=400, detail="No puedes desactivar tu propia cuenta de administrador.")
+    target = db.query(models.User).filter(models.User.dni == dni).first()
+    if not target:
+        raise HTTPException(status_code=404, detail="Usuario no encontrado.")
+    target.activo = not target.activo
+    accion = "Reactivó una cuenta de usuario" if target.activo else "Desactivó una cuenta de usuario"
+    db.add(models.AuditEntry(
+        ts=now_utc(), patient_dni=None, actor=f"{user.nombres} {user.apellidos}", actor_dni=user.dni,
+        rol="admin", accion=accion, ref=f"DNI {dni}", ip=_ip(request), disp="Web · Admin",
+    ))
+    db.commit()
+    db.refresh(target)
+    return serializers.user_out(target)

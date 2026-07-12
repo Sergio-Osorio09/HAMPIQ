@@ -74,6 +74,10 @@ def login(body: schemas.LoginRequest, response: Response, db: Session = Depends(
         raise HTTPException(status_code=401, detail="DNI o contraseña incorrectos.")
     if not verify_password(body.password, user.password_hash):
         raise HTTPException(status_code=401, detail="DNI o contraseña incorrectos.")
+    # Solo tras verificar la contraseña revelamos el estado de la cuenta (no filtra
+    # existencia ante credenciales erróneas).
+    if not user.activo:
+        raise HTTPException(status_code=403, detail="Esta cuenta está desactivada. Contacta al administrador para reactivarla.")
     if user.mfa_enabled:
         # No se entrega la sesión: se pide el segundo factor con un reto efímero.
         return {"mfaRequired": True, "challenge": mfa.issue_challenge(user.dni)}
@@ -88,6 +92,8 @@ def login_mfa(body: schemas.MfaLoginRequest, response: Response, db: Session = D
     user = db.query(models.User).filter(models.User.dni == dni).first()
     if not user or not user.mfa_enabled or not mfa.verify_code(user.mfa_secret, body.code):
         raise HTTPException(status_code=401, detail="Código de verificación incorrecto.")
+    if not user.activo:
+        raise HTTPException(status_code=403, detail="Esta cuenta está desactivada. Contacta al administrador para reactivarla.")
     return _issue_session(response, user)
 
 

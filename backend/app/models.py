@@ -20,6 +20,12 @@ class User(Base):
     # MFA (TOTP): el secreto se guarda cifrable en producción; aquí en claro (demo local).
     mfa_secret = Column(String, nullable=True)
     mfa_enabled = Column(Boolean, default=False, nullable=False)
+    # Preferencias de notificación (persistidas; antes eran solo un toggle de UI).
+    notif_email = Column(Boolean, default=True, nullable=False)
+    notif_sms = Column(Boolean, default=True, nullable=False)
+    notif_push = Column(Boolean, default=False, nullable=False)
+    # Cuenta activa; al desactivarla (por el usuario o un admin) no puede iniciar sesión.
+    activo = Column(Boolean, default=True, nullable=False)
 
 
 class ReniecRecord(Base):

@@ -18,7 +18,7 @@ export function Share() {
       <h1 style={s('font-size:30px;font-weight:800;letter-spacing:-.025em;margin:0 0 6px;')}>Compartir acceso</h1>
       <p style={s('font-size:14.5px;color:#516160;margin:0 0 26px;')}>Genera un token temporal para que un médico consulte tu historial. Tú defines cuánto dura y cuántas veces puede usarse.</p>
 
-      <div style={s('display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start;')}>
+      <div className="hq-grid" style={s('display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start;')}>
         <div style={s('background:#fff;border:1px solid #eaeeed;border-radius:18px;padding:24px;box-shadow:0 1px 2px rgba(15,33,31,.03);')}>
           <div style={s('font-size:13px;font-weight:700;letter-spacing:.04em;margin-bottom:18px;')}>CONFIGURAR TOKEN</div>
           <label style={s('display:block;font-size:13.5px;font-weight:600;margin-bottom:10px;')}>Duración del acceso</label>
@@ -65,7 +65,7 @@ export function Share() {
       <div style={s('background:#fff;border:1px solid #eaeeed;border-radius:18px;padding:8px 22px;margin-top:18px;box-shadow:0 1px 2px rgba(15,33,31,.03);')}>
         <div style={s('font-size:13px;font-weight:700;letter-spacing:.04em;padding:16px 0 10px;border-bottom:1px solid #f0f3f2;')}>TOKENS EMITIDOS</div>
         {liveTokens.map((t) => (
-          <div key={t.code} style={s('display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid #f5f7f6;')}>
+          <div key={t.code} style={s('display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 0;border-bottom:1px solid #f5f7f6;')}>
             <span style={s("font-family:'JetBrains Mono',monospace;font-size:14.5px;font-weight:700;flex:none;width:150px;")}>{t.code}</span>
             <span style={s(`display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;background:${t.badgeBg};color:${t.badgeFg};padding:4px 10px;border-radius:7px;`)}><span style={s(`width:6px;height:6px;border-radius:50%;background:${t.badgeDot};`)} />{t.statusLabel}</span>
             <span style={s('font-size:12.5px;color:#8a9a98;flex:1;')}>{t.durLabel} · {t.usesText} · creado {t.createdRel}</span>

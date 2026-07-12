@@ -50,6 +50,16 @@ class PasswordChangeRequest(BaseModel):
     nueva: str
 
 
+class NotifPrefs(BaseModel):
+    email: bool
+    sms: bool
+    push: bool
+
+
+class DeactivateRequest(BaseModel):
+    password: str
+
+
 class NoteCreate(BaseModel):
     tipo: str = "Consulta"
     titulo: str

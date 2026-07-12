@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import CORS_ORIGINS
-from .database import Base, SessionLocal, engine
+from .database import Base, SessionLocal, engine, run_light_migrations
 from .routers import account, admin, audit, auth, catalog, clinical, emergency, mfa, tokens
 from .seed import seed_if_empty
 
@@ -12,6 +12,7 @@ from .seed import seed_if_empty
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
+    run_light_migrations()  # columnas nuevas sobre BDs ya sembradas (idempotente)
     db = SessionLocal()
     try:
         seed_if_empty(db)

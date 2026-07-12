@@ -13,6 +13,7 @@ export function Profile() {
     profile, vitals, session, history, pgo, toggleProfile,
     openMfaModal, closeMfaModal, setMfaCode, submitMfaModal, mfaModal,
     openPwModal, closePwModal, setPw, submitPw, pwModal, showToast,
+    openDeactivate, closeDeactivate, setDeactivatePw, submitDeactivate, deactivateModal,
   } = useStore()
   const alergiasStr = vitals.alergias.join(', ') || '—'
   const enfermedadesStr = vitals.enfermedades.join(', ') || '—'
@@ -41,14 +42,14 @@ export function Profile() {
           <div style={s('width:64px;height:64px;border-radius:50%;background:linear-gradient(150deg,#0d7d74,#0a5c55);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px;')}>{iniciales}</div>
           <div style={s('flex:1;')}><div style={s('font-size:20px;font-weight:800;')}>{nombre}</div><div style={s('display:flex;align-items:center;gap:8px;font-size:13px;color:#8a9a98;')}>DNI {session?.dni} <span style={s('font-size:11px;font-weight:700;background:#e7f3f1;color:#0a5c55;padding:3px 8px;border-radius:6px;')}>✓ Verificado con RENIEC</span></div></div>
         </div>
-        <div style={s('display:grid;grid-template-columns:1fr 1fr;gap:16px;')}>
+        <div className="hq-grid" style={s('display:grid;grid-template-columns:1fr 1fr;gap:16px;')}>
           <div><label style={s('display:block;font-size:12px;font-weight:600;color:#8a9a98;margin-bottom:6px;')}>Correo electrónico</label><input value={profile.correo} readOnly style={s(PFIELD)} /></div>
           <div><label style={s('display:block;font-size:12px;font-weight:600;color:#8a9a98;margin-bottom:6px;')}>Teléfono</label><input value={profile.telefono} readOnly style={s(PFIELD)} /></div>
           <div style={s('grid-column:span 2;')}><label style={s('display:block;font-size:12px;font-weight:600;color:#8a9a98;margin-bottom:6px;')}>Dirección</label><input value={profile.direccion} readOnly style={s(PFIELD)} /></div>
         </div>
       </div>
 
-      <div style={s('display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;')}>
+      <div className="hq-grid" style={s('display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;')}>
         <div style={s('background:#fff;border:1px solid #eaeeed;border-radius:18px;padding:22px;box-shadow:0 1px 2px rgba(15,33,31,.03);')}>
           <div style={s('font-size:12.5px;font-weight:700;letter-spacing:.04em;color:#0f211f;margin-bottom:16px;')}>🩺 DATOS MÉDICOS BASE</div>
           <div style={s('display:flex;flex-direction:column;gap:13px;')}>
@@ -83,11 +84,11 @@ export function Profile() {
 
       <div style={s('background:#fff;border:1px solid #eaeeed;border-radius:18px;padding:22px;box-shadow:0 1px 2px rgba(15,33,31,.03);')}>
         <div style={s('font-size:12.5px;font-weight:700;letter-spacing:.04em;color:#0f211f;margin-bottom:16px;')}>🛡️ PRIVACIDAD Y DATOS</div>
-        <div style={s('display:grid;grid-template-columns:1fr 1fr;gap:10px;')}>
+        <div className="hq-grid" style={s('display:grid;grid-template-columns:1fr 1fr;gap:10px;')}>
           <button data-testid="profile-download" onClick={descargarHistorial} style={s(PRIV)}>📥 Descargar mi historial</button>
-          <button onClick={() => showToast('Aún no tienes consentimientos activos por gestionar.', 'info')} style={s(PRIV)}>📋 Gestionar consentimientos</button>
+          <button data-testid="profile-consents" onClick={() => pgo('share')} style={s(PRIV)}>📋 Gestionar consentimientos</button>
           <button onClick={() => pgo('card')} style={s(PRIV)}>🚑 Configurar modo emergencia</button>
-          <button onClick={() => showToast('La desactivación de cuenta requiere confirmación por correo (demo).', 'info')} style={s('display:flex;align-items:center;gap:10px;border:1px solid #f0d0d4;background:#fff;border-radius:11px;padding:13px 15px;cursor:pointer;font-size:13.5px;font-weight:600;color:#c0202f;')}>⚠️ Desactivar cuenta</button>
+          <button data-testid="profile-deactivate" onClick={openDeactivate} style={s('display:flex;align-items:center;gap:10px;border:1px solid #f0d0d4;background:#fff;border-radius:11px;padding:13px 15px;cursor:pointer;font-size:13.5px;font-weight:600;color:#c0202f;')}>⚠️ Desactivar cuenta</button>
         </div>
       </div>
 
@@ -143,6 +144,22 @@ export function Profile() {
             <div style={s('display:flex;gap:10px;')}>
               <button onClick={closeMfaModal} style={s('flex:1;border:1.5px solid #d4e0de;background:#fff;color:#516160;font-size:14px;font-weight:600;padding:12px;border-radius:10px;cursor:pointer;')}>Cancelar</button>
               <button data-testid="mfa-modal-submit" onClick={submitMfaModal} disabled={mfaModal.loading} style={s('flex:1;border:none;background:#0d7d74;color:#fff;font-size:14px;font-weight:700;padding:12px;border-radius:10px;cursor:pointer;')}>{mfaModal.loading ? 'Procesando…' : (mfaModal.mode === 'enroll' ? 'Activar' : 'Desactivar')}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deactivateModal && (
+        <div onClick={closeDeactivate} style={s('position:fixed;inset:0;background:rgba(15,33,31,.45);display:flex;align-items:center;justify-content:center;z-index:60;padding:20px;')}>
+          <div data-testid="deactivate-modal" onClick={(e) => e.stopPropagation()} style={s('background:#fff;border-radius:18px;padding:26px;width:100%;max-width:420px;box-shadow:0 30px 70px -20px rgba(10,59,55,.4);animation:hq-pop .25s ease both;')}>
+            <h2 style={s('font-size:20px;font-weight:800;margin:0 0 4px;color:#c0202f;')}>Desactivar cuenta</h2>
+            <p style={s('font-size:13.5px;color:#516160;margin:0 0 18px;line-height:1.5;')}>Tu cuenta quedará inactiva y no podrás iniciar sesión. Un administrador puede reactivarla más tarde. Ingresa tu contraseña para confirmar.</p>
+            <label style={s('display:block;font-size:13px;font-weight:600;margin-bottom:7px;')}>Contraseña</label>
+            <Box as="input" data-testid="deactivate-password" type="password" value={deactivateModal.password} onChange={(e) => setDeactivatePw(e.target.value)} css={MODAL_FIELD + 'margin-bottom:16px;'} focus={FOCUS} />
+            {deactivateModal.error && <div style={s('background:#fdeaec;border:1px solid #f5c9ce;color:#c0202f;font-size:13px;padding:10px 13px;border-radius:9px;margin-bottom:14px;')}><span data-testid="deactivate-error">{deactivateModal.error}</span></div>}
+            <div style={s('display:flex;gap:10px;')}>
+              <button onClick={closeDeactivate} style={s('flex:1;border:1.5px solid #d4e0de;background:#fff;color:#516160;font-size:14px;font-weight:600;padding:12px;border-radius:10px;cursor:pointer;')}>Cancelar</button>
+              <button data-testid="deactivate-submit" onClick={submitDeactivate} disabled={deactivateModal.loading} style={s('flex:1;border:none;background:#c0202f;color:#fff;font-size:14px;font-weight:700;padding:12px;border-radius:10px;cursor:pointer;')}>{deactivateModal.loading ? 'Desactivando…' : 'Desactivar cuenta'}</button>
             </div>
           </div>
         </div>

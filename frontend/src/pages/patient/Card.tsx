@@ -12,15 +12,16 @@ const QR_PATTERN = [
 ]
 
 export function Card() {
-  const { vitals } = useStore()
+  const { vitals, session } = useStore()
   const alergiasStr = vitals.alergias.join(', ')
   const enfermedadesStr = vitals.enfermedades.join(', ')
+  const nombre = session ? `${session.nombres} ${session.apellidos}` : ''
 
   return (
     <div style={s('animation:hq-fade .35s ease both;max-width:760px;')}>
       <h1 style={s('font-size:30px;font-weight:800;letter-spacing:-.025em;margin:0 0 6px;')}>Tarjeta de emergencia</h1>
       <p style={s('font-size:14.5px;color:#516160;margin:0 0 26px;')}>El personal de emergencia puede escanear este QR para ver únicamente tus datos vitales, sin acceder a tu historial completo.</p>
-      <div style={s('display:grid;grid-template-columns:300px 1fr;gap:24px;align-items:start;')}>
+      <div className="hq-grid" style={s('display:grid;grid-template-columns:300px 1fr;gap:24px;align-items:start;')}>
         <div style={s('background:linear-gradient(160deg,#0f211f,#0a3b37);border-radius:20px;padding:26px;text-align:center;color:#fff;box-shadow:0 24px 50px -22px #0a3b3766;')}>
           <div style={s('display:flex;align-items:center;justify-content:center;gap:7px;font-size:12px;font-weight:700;color:#ff9aa3;letter-spacing:.08em;margin-bottom:16px;')}><span style={s('width:8px;height:8px;border-radius:50%;background:#e23b48;')} />EMERGENCIA</div>
           <div style={s('background:#fff;border-radius:14px;padding:14px;display:inline-block;margin-bottom:16px;')}>
@@ -31,7 +32,7 @@ export function Card() {
             </div>
           </div>
           <div style={s("font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:700;color:#5fd6cb;")}>{vitals.emergencyCode ?? '—'}</div>
-          <div style={s('font-size:12px;color:#7fb8b2;margin-top:4px;')}>Juan Carlos Pérez Quispe</div>
+          <div style={s('font-size:12px;color:#7fb8b2;margin-top:4px;')}>{nombre}</div>
         </div>
         <div style={s('background:#fff;border:1px solid #eaeeed;border-radius:18px;padding:24px;box-shadow:0 1px 2px rgba(15,33,31,.03);')}>
           <div style={s('font-size:12px;font-weight:700;letter-spacing:.06em;color:#c0202f;margin-bottom:18px;')}>INFORMACIÓN QUE VERÁ EL PERSONAL DE EMERGENCIA</div>

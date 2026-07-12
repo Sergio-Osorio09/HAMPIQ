@@ -53,3 +53,29 @@ def get_db() -> Generator[Session, None, None]:
         yield db
     finally:
         db.close()
+
+
+def run_light_migrations() -> None:
+    """Añade columnas nuevas a tablas que ya existen (no hay Alembic en este proto).
+
+    `create_all` crea tablas ausentes pero NO altera las existentes, así que una BD
+    ya sembrada no tendría las columnas nuevas. Este helper es idempotente: solo
+    agrega la columna si falta. `ADD COLUMN ... DEFAULT` es válido tanto en SQLite
+    como en PostgreSQL, y `TRUE`/`FALSE` funcionan en ambos.
+    """
+    from sqlalchemy import inspect
+
+    insp = inspect(engine)
+    if "usuarios" not in insp.get_table_names():
+        return  # BD nueva: create_all ya la creará con todas las columnas.
+    existing = {c["name"] for c in insp.get_columns("usuarios")}
+    wanted = {
+        "notif_email": "BOOLEAN NOT NULL DEFAULT TRUE",
+        "notif_sms": "BOOLEAN NOT NULL DEFAULT TRUE",
+        "notif_push": "BOOLEAN NOT NULL DEFAULT FALSE",
+        "activo": "BOOLEAN NOT NULL DEFAULT TRUE",
+    }
+    with engine.begin() as conn:
+        for name, ddl in wanted.items():
+            if name not in existing:
+                conn.execute(text(f"ALTER TABLE usuarios ADD COLUMN {name} {ddl}"))
