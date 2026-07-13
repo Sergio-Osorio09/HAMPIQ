@@ -152,6 +152,22 @@ class TokenDenylist(Base):
     exp = Column(DateTime(timezone=True), nullable=False)
 
 
+class PasswordReset(Base):
+    """Código de restablecimiento de contraseña (CU: recuperar acceso).
+
+    Se guarda solo el hash SHA-256 del código (si la BD se filtra, los códigos
+    vigentes no sirven). TTL corto y un solo uso; al emitir uno nuevo se
+    invalidan los pendientes del mismo usuario.
+    """
+    __tablename__ = "restablecimientos_password"
+    id = Column(Integer, primary_key=True)
+    user_dni = Column(String(8), index=True, nullable=False)
+    token_hash = Column(String, unique=True, index=True, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    used = Column(Boolean, default=False, nullable=False)
+
+
 class Grant(Base):
     """Concesión de acceso al historial que un token médico habilita.
 

@@ -1,3 +1,5 @@
+import base64
+import io
 import secrets
 from datetime import datetime, timezone
 
@@ -28,3 +30,13 @@ def gen_code() -> str:
 
 def today_iso() -> str:
     return datetime.now().strftime("%Y-%m-%d")
+
+
+def qr_data_uri(data: str) -> str:
+    """Genera un PNG de código QR (escaneable) para `data` y lo devuelve como
+    data URI, listo para <img src>. Reutiliza la librería `qrcode` ya presente."""
+    import qrcode
+
+    buf = io.BytesIO()
+    qrcode.make(data).save(buf, format="PNG")
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()

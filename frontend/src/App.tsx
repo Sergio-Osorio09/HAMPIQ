@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useStore } from '@/store/useStore'
 import { Landing } from '@/pages/Landing'
 import { Auth } from '@/pages/Auth'
@@ -10,6 +10,7 @@ export default function App() {
   const screen = useStore((st) => st.screen)
   const tick = useStore((st) => st.tick)
   const restore = useStore((st) => st.restore)
+  const emergencyFromCode = useStore((st) => st.emergencyFromCode)
 
   // Drive the live countdowns (token TTL, doctor grant) — mirrors the
   // prototype's 1-second forceUpdate loop.
@@ -18,10 +19,24 @@ export default function App() {
     return () => clearInterval(id)
   }, [tick])
 
-  // Restaura la sesión si hay un JWT guardado (mantener login al recargar).
+  // Al abrir con `?emg=CODE` (QR de la tarjeta de emergencia escaneado), se va
+  // directo a la pantalla de Emergencia con el código; si no, se restaura la sesión.
+  // El ref garantiza que corra UNA sola vez (el doble-efecto de StrictMode en dev,
+  // tras limpiar la URL, si no volvería a llamar a restore() y pisaría la emergencia).
+  const startedRef = useRef(false)
   useEffect(() => {
+    if (startedRef.current) return
+    startedRef.current = true
+    const params = new URLSearchParams(window.location.search)
+    const emgCode = params.get('emg')
+    if (emgCode) {
+      // Limpia la URL para no dejar el código en la barra de direcciones.
+      window.history.replaceState(null, '', window.location.pathname)
+      emergencyFromCode(emgCode)
+      return
+    }
     void restore()
-  }, [restore])
+  }, [restore, emergencyFromCode])
 
   return (
     <>

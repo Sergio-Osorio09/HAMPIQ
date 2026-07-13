@@ -60,6 +60,16 @@ class DeactivateRequest(BaseModel):
     password: str
 
 
+class ForgotRequest(BaseModel):
+    dni: str
+    correo: EmailStr
+
+
+class ResetRequest(BaseModel):
+    token: str
+    nueva: str
+
+
 class NoteCreate(BaseModel):
     tipo: str = "Consulta"
     titulo: str

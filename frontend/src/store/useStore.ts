@@ -14,7 +14,7 @@ import {
 } from '@/services/seed'
 
 export type Screen = 'landing' | 'auth' | 'emergency' | 'app'
-export type AuthMode = 'login' | 'register'
+export type AuthMode = 'login' | 'register' | 'forgot'
 export type PScreen =
   | 'dashboard' | 'history' | 'share' | 'medicines' | 'card' | 'audit' | 'profile'
   | 'med-home' | 'doctor' | 'med-patients' | 'audit-med' | 'med-rx'
@@ -65,6 +65,13 @@ interface LoginForm {
   // Reto MFA en dos pasos (cuando la cuenta tiene verificación activa).
   mfaChallenge: string | null; mfaCode: string; mfaError: string; mfaPending: boolean
 }
+/** Recuperación de contraseña en dos pasos: solicitar código y restablecer. */
+interface ForgotForm {
+  step: 'request' | 'reset'
+  dni: string; correo: string
+  token: string; nueva: string; confirma: string
+  demoToken: string; info: string; error: string; loading: boolean
+}
 interface ShareForm { duration: number; uses: number; generated: Token | null; error: string }
 interface DocState {
   tokenInput: string; error: string; granted: boolean; validating: boolean
@@ -89,6 +96,7 @@ const emptyReg = (): RegForm => ({
   sexo: '', correo: '', telefono: '', password: '', error: '', okFields: false,
 })
 const emptyLogin = (): LoginForm => ({ dni: '', password: '', error: '', mfaChallenge: null, mfaCode: '', mfaError: '', mfaPending: false })
+const emptyForgot = (): ForgotForm => ({ step: 'request', dni: '', correo: '', token: '', nueva: '', confirma: '', demoToken: '', info: '', error: '', loading: false })
 const emptyDoc = (): DocState => ({ tokenInput: '', error: '', granted: false, validating: false })
 const emptyEmg = (): EmgState => ({ codeInput: '', error: '', loaded: false, scanning: false })
 const emptyVitals = (): Vitals => ({
@@ -121,6 +129,7 @@ export interface Store {
   // forms / transient
   reg: RegForm
   login: LoginForm
+  forgot: ForgotForm
   share: ShareForm
   doc: DocState
   emg: EmgState
@@ -175,6 +184,12 @@ export interface Store {
   submitMfaLogin: () => Promise<void>
   cancelMfaLogin: () => void
 
+  // recuperación de contraseña
+  goForgot: () => void
+  setForgot: (k: 'dni' | 'correo' | 'token' | 'nueva' | 'confirma', v: string) => void
+  solicitarReset: () => Promise<void>
+  restablecerPassword: () => Promise<void>
+
   setShare: (k: 'duration' | 'uses', v: number) => void
   generarToken: () => Promise<void>
   copiarToken: (code: string) => void
@@ -188,6 +203,8 @@ export interface Store {
   escanearQR: () => void
   validarCodigoEmergencia: () => void
   resetEmergencia: () => void
+  /** Abre Emergencia con un código ya conocido (p. ej. al escanear el QR de la tarjeta). */
+  emergencyFromCode: (code: string) => void
 
   openEvent: (id: string) => void
   closeEvent: () => void
@@ -261,6 +278,7 @@ export const useStore = create<Store>((set, get) => ({
 
   reg: emptyReg(),
   login: emptyLogin(),
+  forgot: emptyForgot(),
   share: { duration: 30, uses: 1, generated: null, error: '' },
   doc: emptyDoc(),
   emg: emptyEmg(),
@@ -440,6 +458,37 @@ export const useStore = create<Store>((set, get) => ({
   },
   cancelMfaLogin: () => set({ login: emptyLogin() }),
 
+  // ---------- recuperación de contraseña ----------
+  goForgot: () => set((s) => ({ authMode: 'forgot', forgot: { ...emptyForgot(), dni: s.login.dni } })),
+  setForgot: (k, v) => set((s) => ({ forgot: { ...s.forgot, [k]: v, error: '' } })),
+  solicitarReset: async () => {
+    const f = get().forgot
+    if (!/^\d{8}$/.test(f.dni.trim())) { set((s) => ({ forgot: { ...s.forgot, error: 'El DNI debe tener exactamente 8 dígitos.' } })); return }
+    if (!f.correo || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.correo)) { set((s) => ({ forgot: { ...s.forgot, error: 'Ingresa el correo registrado en tu cuenta.' } })); return }
+    set((s) => ({ forgot: { ...s.forgot, loading: true, error: '' } }))
+    try {
+      const r = await api.post<{ ok: boolean; message: string; demoToken?: string }>('/auth/forgot', { dni: f.dni.trim(), correo: f.correo.trim() })
+      set((s) => ({ forgot: { ...s.forgot, loading: false, step: 'reset', info: r.message, demoToken: r.demoToken || '' } }))
+    } catch (e) {
+      set((s) => ({ forgot: { ...s.forgot, loading: false, error: errMsg(e) } }))
+    }
+  },
+  restablecerPassword: async () => {
+    const f = get().forgot
+    if (!f.token.trim()) { set((s) => ({ forgot: { ...s.forgot, error: 'Ingresa el código que recibiste.' } })); return }
+    if (f.nueva.length < 8) { set((s) => ({ forgot: { ...s.forgot, error: 'La nueva contraseña debe tener al menos 8 caracteres.' } })); return }
+    if (f.nueva !== f.confirma) { set((s) => ({ forgot: { ...s.forgot, error: 'Las contraseñas no coinciden.' } })); return }
+    set((s) => ({ forgot: { ...s.forgot, loading: true, error: '' } }))
+    try {
+      await api.post('/auth/reset', { token: f.token.trim(), nueva: f.nueva })
+      // Vuelve al login con el DNI prellenado, listo para entrar con la nueva clave.
+      set((s) => ({ authMode: 'login', login: { ...emptyLogin(), dni: s.forgot.dni }, forgot: emptyForgot() }))
+      get().showToast('Contraseña restablecida. Ya puedes iniciar sesión.', 'ok')
+    } catch (e) {
+      set((s) => ({ forgot: { ...s.forgot, loading: false, error: errMsg(e) } }))
+    }
+  },
+
   // ---------- CU-03 token ----------
   setShare: (k, v) => set((s) => ({ share: { ...s.share, [k]: v } })),
   generarToken: async () => {
@@ -513,6 +562,11 @@ export const useStore = create<Store>((set, get) => ({
     void emergencyValidate(raw, false)
   },
   resetEmergencia: () => set({ emg: emptyEmg(), emgVitals: null, emgPatient: null }),
+  emergencyFromCode: (code) => {
+    const raw = (code || '').toUpperCase().replace(/\s/g, '')
+    set({ screen: 'emergency', emg: { ...emptyEmg(), codeInput: raw }, emgVitals: null, emgPatient: null })
+    if (raw) void emergencyValidate(raw, false)
+  },
 
   // ---------- modal de evento ----------
   openEvent: (id) => set({ modalEvent: id }),

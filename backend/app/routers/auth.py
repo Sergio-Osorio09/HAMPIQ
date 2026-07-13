@@ -1,14 +1,22 @@
+import hashlib
 import re
+import secrets
+import sys
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
-from .. import mfa, models, schemas, serializers
+from .. import config, mfa, models, schemas, serializers
 from ..cookies import clear_session_cookies, set_session_cookies
 from ..database import get_db
 from ..deps import deny_jti, get_current_user
 from ..ratelimit import rate_limit
 from ..security import create_access_token, decode_token, hash_password, verify_password
+from ..util import now_utc
+
+# TTL del código de restablecimiento de contraseña.
+_RESET_TTL_MIN = 15
 
 router = APIRouter(prefix="/api", tags=["auth"])
 
@@ -114,6 +122,68 @@ def logout(request: Request, response: Response, authorization: str | None = Hea
         except Exception:
             db.rollback()  # token ya inválido/expirado: nada que revocar
     clear_session_cookies(response)
+    return {"ok": True}
+
+
+@router.post("/auth/forgot")
+def forgot_password(body: schemas.ForgotRequest, db: Session = Depends(get_db), _rl: None = Depends(rate_limit("forgot", 10, 60))):
+    """Solicita el restablecimiento de contraseña (CU: recuperar acceso).
+
+    Anti-enumeración: la respuesta es SIEMPRE la misma, coincidan o no el DNI y el
+    correo (no revela si existe la cuenta). Si coinciden, se emite un código de un
+    solo uso con TTL de 15 min; se guarda su hash SHA-256 (el código en claro no
+    toca la BD) y se invalidan los pendientes anteriores del mismo usuario.
+
+    Sin servidor de correo en este prototipo, el "envío" es el log del servidor;
+    con HAMPIQ_DEMO_RESET=1 el código además viaja en la respuesta (solo demo).
+    """
+    dni = body.dni.strip()
+    user = db.query(models.User).filter(models.User.dni == dni).first()
+    ok = {"ok": True, "message": "Si los datos coinciden con una cuenta, se envió un código de restablecimiento al correo registrado."}
+    if not (user and user.activo and user.correo and body.correo.strip().lower() == user.correo.strip().lower()):
+        return ok
+    # Invalida códigos pendientes del usuario (solo el más reciente sirve).
+    db.query(models.PasswordReset).filter(
+        models.PasswordReset.user_dni == dni, models.PasswordReset.used.is_(False),
+    ).update({models.PasswordReset.used: True})
+    raw = secrets.token_urlsafe(24)
+    now = now_utc()
+    db.add(models.PasswordReset(
+        user_dni=dni, token_hash=hashlib.sha256(raw.encode()).hexdigest(),
+        created_at=now, expires_at=now + timedelta(minutes=_RESET_TTL_MIN), used=False,
+    ))
+    db.commit()
+    # "Envío del correo" (demo): queda en el log del servidor.
+    print(f"[hampiq] Correo de restablecimiento (demo) para DNI {dni}: código {raw} (vence en {_RESET_TTL_MIN} min)", file=sys.stderr)
+    if config.DEMO_RESET:
+        return {**ok, "demoToken": raw}
+    return ok
+
+
+@router.post("/auth/reset")
+def reset_password(body: schemas.ResetRequest, request: Request, db: Session = Depends(get_db), _rl: None = Depends(rate_limit("reset", 10, 60))):
+    """Consuma el restablecimiento: valida el código (hash, TTL, un solo uso) y
+    cambia la contraseña. El error es genérico para no dar pistas a fuerza bruta."""
+    if len(body.nueva) < 8:
+        raise HTTPException(status_code=400, detail="La nueva contraseña debe tener al menos 8 caracteres.")
+    h = hashlib.sha256(body.token.strip().encode()).hexdigest()
+    pr = db.query(models.PasswordReset).filter(
+        models.PasswordReset.token_hash == h, models.PasswordReset.used.is_(False),
+    ).first()
+    if not pr or now_utc() > pr.expires_at:
+        raise HTTPException(status_code=400, detail="Código de restablecimiento inválido o expirado. Solicita uno nuevo.")
+    user = db.query(models.User).filter(models.User.dni == pr.user_dni).first()
+    if not user or not user.activo:
+        raise HTTPException(status_code=400, detail="Código de restablecimiento inválido o expirado. Solicita uno nuevo.")
+    user.password_hash = hash_password(body.nueva)
+    pr.used = True
+    db.add(models.AuditEntry(
+        ts=now_utc(), patient_dni=user.dni if user.role == "paciente" else None,
+        actor=f"{user.nombres} {user.apellidos}", actor_dni=user.dni, rol=user.role,
+        accion="Restableció su contraseña (recuperación de acceso)", ref="—",
+        ip=request.client.host if request.client else None, disp="Web · Hampiq",
+    ))
+    db.commit()
     return {"ok": True}
 
 
