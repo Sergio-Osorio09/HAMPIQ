@@ -177,11 +177,14 @@ export const VITALS: Vitals = {
   contacto: { nombre: 'María Quispe Ramos', relacion: 'Madre', telefono: '+51 998 123 456' },
 }
 
-/** Lista de "Mis pacientes" del médico (demo; aún sin endpoint). */
+/** Lista de "Mis pacientes" del médico (demo; aún sin endpoint).
+    Refleja los pacientes realmente sembrados en el backend (data.py). */
 export const PATIENTS: Patient[] = [
-  { dni: '45872136', nombre: 'Juan Carlos Pérez Quispe', edad: 35, sexo: 'M', sangre: 'O+', cond: 'Asma bronquial', ultimo: 'Hace 2 horas', eventos: 5, iniciales: 'JP', color: 'linear-gradient(150deg,#0d7d74,#0a5c55)' },
-  { dni: '70112233', nombre: 'Lucía Fernanda Rojas Medina', edad: 27, sexo: 'F', sangre: 'A+', cond: 'Sin antecedentes', ultimo: 'Hace 5 días', eventos: 2, iniciales: 'LR', color: '#7c3aed' },
-  { dni: '08456712', nombre: 'Pedro Antonio Huamán Soto', edad: 49, sexo: 'M', sangre: 'B+', cond: 'Hipertensión arterial', ultimo: 'Hace 2 semanas', eventos: 8, iniciales: 'PH', color: '#1d4ed8' },
+  { dni: '45872136', nombre: 'Juan Carlos Pérez Quispe', edad: 35, sexo: 'M', sangre: 'O+', cond: 'Asma bronquial', ultimo: 'Hace 2 horas', eventos: 7, iniciales: 'JP', color: 'linear-gradient(150deg,#0d7d74,#0a5c55)' },
+  { dni: '72645108', nombre: 'Rosa Elena Quispe Huamán', edad: 31, sexo: 'F', sangre: 'A+', cond: 'Hipotiroidismo (Hashimoto)', ultimo: 'Hace 3 días', eventos: 4, iniciales: 'RQ', color: '#7c3aed' },
+  { dni: '61239847', nombre: 'Diego Alonso Ramírez Castro', edad: 43, sexo: 'M', sangre: 'O-', cond: 'HTA y dislipidemia', ultimo: 'Hace 1 semana', eventos: 4, iniciales: 'DR', color: '#1d4ed8' },
+  { dni: '53817246', nombre: 'María del Carmen Torres Aguilar', edad: 58, sexo: 'F', sangre: 'B+', cond: 'Diabetes tipo 2', ultimo: 'Hace 2 semanas', eventos: 4, iniciales: 'MT', color: '#9d174d' },
+  { dni: '47903125', nombre: 'Valeria Sofía Mendoza Paredes', edad: 28, sexo: 'F', sangre: 'A-', cond: 'Gestación 28 semanas', ultimo: 'Hace 1 semana', eventos: 3, iniciales: 'VM', color: '#c2410c' },
 ]
 
 /** Default del catálogo antes de cargar /medicines desde la API. */

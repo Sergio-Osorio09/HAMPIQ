@@ -82,7 +82,7 @@ export function DoctorAccess() {
             {doc.error && (
               <div style={s('background:#fdeaec;border:1px solid #f5c9ce;color:#c0202f;font-size:13px;font-weight:500;padding:11px 14px;border-radius:10px;margin-top:14px;display:flex;align-items:flex-start;gap:8px;')}><span style={s('font-weight:700;')}>!</span><span data-testid="doc-error">{doc.error}</span></div>
             )}
-            <div style={s('font-size:12px;color:#8a9a98;margin-top:14px;text-align:center;line-height:1.7;')}>Demo (multi-paciente): Juan Pérez <strong style={s("font-family:'JetBrains Mono',monospace;")}>HMPQ-7K2D-9F4X</strong><br />Rosa Quispe <strong style={s("font-family:'JetBrains Mono',monospace;")}>HMPQ-4T7N-1B9C</strong> · Diego Ramírez <strong style={s("font-family:'JetBrains Mono',monospace;")}>HMPQ-8D2K-5M3P</strong></div>
+            <div style={s('font-size:12px;color:#8a9a98;margin-top:14px;text-align:center;line-height:1.7;')}>Demo (multi-paciente): Juan Pérez <strong style={s("font-family:'JetBrains Mono',monospace;")}>HMPQ-7K2D-9F4X</strong><br />Rosa Quispe <strong style={s("font-family:'JetBrains Mono',monospace;")}>HMPQ-4T7N-1B9C</strong> · Diego Ramírez <strong style={s("font-family:'JetBrains Mono',monospace;")}>HMPQ-8D2K-5M3P</strong><br />María Torres <strong style={s("font-family:'JetBrains Mono',monospace;")}>HMPQ-6W3R-2J8T</strong> · Valeria Mendoza <strong style={s("font-family:'JetBrains Mono',monospace;")}>HMPQ-9C4X-7F2M</strong></div>
           </div>
         </div>
       )}
