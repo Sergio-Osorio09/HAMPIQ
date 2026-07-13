@@ -18,6 +18,11 @@ from ..util import now_utc
 # TTL del código de restablecimiento de contraseña.
 _RESET_TTL_MIN = 15
 
+# Bloqueo temporal anti fuerza bruta: tras N intentos fallidos consecutivos la
+# cuenta se bloquea LOCK_MIN minutos. El contador se reinicia con un login válido.
+_LOCK_THRESHOLD = 5
+_LOCK_MIN = 15
+
 router = APIRouter(prefix="/api", tags=["auth"])
 
 # Hash "señuelo": cuando el DNI no existe, igualamos el coste de verificación para
@@ -80,10 +85,33 @@ def login(body: schemas.LoginRequest, response: Response, db: Session = Depends(
     if not user:
         verify_password(body.password, _DUMMY_HASH)
         raise HTTPException(status_code=401, detail="DNI o contraseña incorrectos.")
+    now = now_utc()
+    locked = user.locked_until is not None and user.locked_until > now
     if not verify_password(body.password, user.password_hash):
+        # Contraseña errónea: SIEMPRE el mismo 401 genérico (anti-enumeración; el
+        # estado de bloqueo tampoco se revela a quien no conoce la contraseña).
+        if not locked:
+            user.failed_logins = (user.failed_logins or 0) + 1
+            if user.failed_logins >= _LOCK_THRESHOLD:
+                user.locked_until = now + timedelta(minutes=_LOCK_MIN)
+                user.failed_logins = 0
+                db.add(models.AuditEntry(
+                    ts=now, patient_dni=user.dni if user.role == "paciente" else None,
+                    actor=f"{user.nombres} {user.apellidos}", actor_dni=user.dni, rol=user.role,
+                    accion=f"Cuenta bloqueada {_LOCK_MIN} min por intentos de acceso fallidos", ref="—",
+                    ip=None, disp="Web · Hampiq",
+                ))
+            db.commit()
         raise HTTPException(status_code=401, detail="DNI o contraseña incorrectos.")
     # Solo tras verificar la contraseña revelamos el estado de la cuenta (no filtra
     # existencia ante credenciales erróneas).
+    if locked:
+        rem = max(1, int((user.locked_until - now).total_seconds() // 60) + 1)
+        raise HTTPException(status_code=403, detail=f"Cuenta bloqueada temporalmente por intentos fallidos. Intenta de nuevo en {rem} min.")
+    if user.failed_logins or user.locked_until:
+        user.failed_logins = 0
+        user.locked_until = None
+        db.commit()
     if not user.activo:
         raise HTTPException(status_code=403, detail="Esta cuenta está desactivada. Contacta al administrador para reactivarla.")
     if user.mfa_enabled:

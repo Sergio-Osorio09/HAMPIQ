@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { initUrlRouter } from '@/lib/urlRouter'
 import { useStore } from '@/store/useStore'
 import { Landing } from '@/pages/Landing'
 import { Auth } from '@/pages/Auth'
@@ -24,6 +25,7 @@ export default function App() {
   // El ref garantiza que corra UNA sola vez (el doble-efecto de StrictMode en dev,
   // tras limpiar la URL, si no volvería a llamar a restore() y pisaría la emergencia).
   const startedRef = useRef(false)
+  const routerDisposeRef = useRef<(() => void) | undefined>(undefined)
   useEffect(() => {
     if (startedRef.current) return
     startedRef.current = true
@@ -33,10 +35,18 @@ export default function App() {
       // Limpia la URL para no dejar el código en la barra de direcciones.
       window.history.replaceState(null, '', window.location.pathname)
       emergencyFromCode(emgCode)
+      // El estado ya quedó en Emergencia: el router solo sincroniza la URL.
+      routerDisposeRef.current = initUrlRouter({ applyInitialPath: false })
       return
     }
-    void restore()
+    // Arranca el router SÓLO tras restaurar la sesión, para que un deep-link a
+    // `/app/<pantalla>` se resuelva con el rol ya conocido (guardas por rol).
+    void restore().finally(() => {
+      routerDisposeRef.current = initUrlRouter()
+    })
   }, [restore, emergencyFromCode])
+
+  useEffect(() => () => { routerDisposeRef.current?.() }, [])
 
   return (
     <>

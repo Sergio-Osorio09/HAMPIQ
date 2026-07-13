@@ -93,6 +93,17 @@ svg {
   max-width: 100%;
 }
 
+/* Accesibilidad: respeta la preferencia del usuario de reducir el movimiento. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 @media (max-width: 768px) {
   html,
   body {

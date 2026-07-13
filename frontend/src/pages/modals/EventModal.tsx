@@ -1,5 +1,6 @@
 import { s } from '@/lib/style'
 import { fmtDate } from '@/lib/format'
+import { useModalA11y } from '@/lib/useModalA11y'
 import { useStore } from '@/store/useStore'
 import { EST_C, TIPO_C } from '@/store/selectors'
 
@@ -8,6 +9,7 @@ const SECTION_LABEL = 'font-size:11.5px;font-weight:700;color:#8a9a98;letter-spa
 
 export function EventModal() {
   const { modalEvent, history, closeEvent } = useStore()
+  const dialogRef = useModalA11y(true, closeEvent)
   if (!modalEvent) return null
   const e = history.find((x) => x.id === modalEvent)
   if (!e) return null
@@ -25,7 +27,7 @@ export function EventModal() {
 
   return (
     <div onClick={closeEvent} className="hq-scroll" style={s('position:fixed;inset:0;z-index:80;background:rgba(15,33,31,.55);backdrop-filter:blur(3px);display:flex;align-items:flex-start;justify-content:center;padding:40px 20px;overflow-y:auto;')}>
-      <div onClick={(ev) => ev.stopPropagation()} style={s('width:100%;max-width:820px;background:#f3f6f5;border-radius:22px;overflow:hidden;box-shadow:0 40px 90px -30px rgba(0,0,0,.5);animation:hq-pop .3s ease both;')}>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={e.titulo} onClick={(ev) => ev.stopPropagation()} style={s('width:100%;max-width:820px;background:#f3f6f5;border-radius:22px;overflow:hidden;box-shadow:0 40px 90px -30px rgba(0,0,0,.5);animation:hq-pop .3s ease both;')}>
         <div style={s('background:#fff;padding:24px 28px;border-bottom:1px solid #eaeeed;position:sticky;top:0;z-index:2;')}>
           <div style={s('display:flex;align-items:flex-start;justify-content:space-between;gap:16px;')}>
             <div>

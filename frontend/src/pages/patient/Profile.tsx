@@ -1,6 +1,7 @@
 import { Box } from '@/components/Box'
 import { Toggle } from '@/components/Toggle'
 import { s } from '@/lib/style'
+import { useModalA11y } from '@/lib/useModalA11y'
 import { useStore } from '@/store/useStore'
 
 const PFIELD = 'width:100%;border:1.5px solid #e6eeed;border-radius:10px;padding:12px 14px;font-size:14px;background:#fbfcfc;'
@@ -19,6 +20,11 @@ export function Profile() {
   const enfermedadesStr = vitals.enfermedades.join(', ') || '—'
   const nombre = session ? `${session.nombres} ${session.apellidos}` : ''
   const iniciales = session ? ((session.nombres || ' ')[0] + (session.apellidos || ' ')[0]).toUpperCase() : 'HQ'
+
+  // Accesibilidad de los modales (foco atrapado + Escape); se activan al abrir cada uno.
+  const pwRef = useModalA11y(!!pwModal, closePwModal)
+  const mfaRef = useModalA11y(!!mfaModal, closeMfaModal)
+  const deactRef = useModalA11y(!!deactivateModal, closeDeactivate)
 
   const descargarHistorial = () => {
     const payload = { paciente: nombre, dni: session?.dni, generado: new Date().toISOString(), historial: history }
@@ -94,7 +100,7 @@ export function Profile() {
 
       {pwModal && (
         <div onClick={closePwModal} style={s('position:fixed;inset:0;background:rgba(15,33,31,.45);display:flex;align-items:center;justify-content:center;z-index:60;padding:20px;')}>
-          <div data-testid="pw-modal" onClick={(e) => e.stopPropagation()} style={s('background:#fff;border-radius:18px;padding:26px;width:100%;max-width:420px;box-shadow:0 30px 70px -20px rgba(10,59,55,.4);animation:hq-pop .25s ease both;')}>
+          <div data-testid="pw-modal" ref={pwRef} role="dialog" aria-modal="true" aria-label="Cambiar contraseña" onClick={(e) => e.stopPropagation()} style={s('background:#fff;border-radius:18px;padding:26px;width:100%;max-width:420px;box-shadow:0 30px 70px -20px rgba(10,59,55,.4);animation:hq-pop .25s ease both;')}>
             <h2 style={s('font-size:20px;font-weight:800;margin:0 0 4px;')}>Cambiar contraseña</h2>
             <p style={s('font-size:13.5px;color:#516160;margin:0 0 20px;')}>Ingresa tu contraseña actual y la nueva (mínimo 8 caracteres).</p>
             <label style={s('display:block;font-size:13px;font-weight:600;margin-bottom:7px;')}>Contraseña actual</label>
@@ -114,7 +120,7 @@ export function Profile() {
 
       {mfaModal && (
         <div onClick={closeMfaModal} style={s('position:fixed;inset:0;background:rgba(15,33,31,.45);display:flex;align-items:center;justify-content:center;z-index:60;padding:20px;')}>
-          <div data-testid="mfa-modal" onClick={(e) => e.stopPropagation()} style={s('background:#fff;border-radius:18px;padding:26px;width:100%;max-width:420px;box-shadow:0 30px 70px -20px rgba(10,59,55,.4);animation:hq-pop .25s ease both;')}>
+          <div data-testid="mfa-modal" ref={mfaRef} role="dialog" aria-modal="true" aria-label="Verificación en dos pasos" onClick={(e) => e.stopPropagation()} style={s('background:#fff;border-radius:18px;padding:26px;width:100%;max-width:420px;box-shadow:0 30px 70px -20px rgba(10,59,55,.4);animation:hq-pop .25s ease both;')}>
             {mfaModal.mode === 'enroll' ? (
               <>
                 <h2 style={s('font-size:20px;font-weight:800;margin:0 0 4px;')}>Activar verificación en dos pasos</h2>
@@ -151,7 +157,7 @@ export function Profile() {
 
       {deactivateModal && (
         <div onClick={closeDeactivate} style={s('position:fixed;inset:0;background:rgba(15,33,31,.45);display:flex;align-items:center;justify-content:center;z-index:60;padding:20px;')}>
-          <div data-testid="deactivate-modal" onClick={(e) => e.stopPropagation()} style={s('background:#fff;border-radius:18px;padding:26px;width:100%;max-width:420px;box-shadow:0 30px 70px -20px rgba(10,59,55,.4);animation:hq-pop .25s ease both;')}>
+          <div data-testid="deactivate-modal" ref={deactRef} role="dialog" aria-modal="true" aria-label="Desactivar cuenta" onClick={(e) => e.stopPropagation()} style={s('background:#fff;border-radius:18px;padding:26px;width:100%;max-width:420px;box-shadow:0 30px 70px -20px rgba(10,59,55,.4);animation:hq-pop .25s ease both;')}>
             <h2 style={s('font-size:20px;font-weight:800;margin:0 0 4px;color:#c0202f;')}>Desactivar cuenta</h2>
             <p style={s('font-size:13.5px;color:#516160;margin:0 0 18px;line-height:1.5;')}>Tu cuenta quedará inactiva y no podrás iniciar sesión. Un administrador puede reactivarla más tarde. Ingresa tu contraseña para confirmar.</p>
             <label style={s('display:block;font-size:13px;font-weight:600;margin-bottom:7px;')}>Contraseña</label>

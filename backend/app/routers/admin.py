@@ -28,6 +28,26 @@ def all_audit(user: models.User = Depends(require_role("admin")), db: Session = 
     return [serializers.audit_out(a) for a in db.query(models.AuditEntry).order_by(models.AuditEntry.ts.desc()).all()]
 
 
+@router.get("/audit/verify")
+def verify_audit(request: Request, user: models.User = Depends(require_role("admin")), db: Session = Depends(get_db)):
+    """Verifica la integridad de la cadena de hashes de la auditoría completa.
+
+    La verificación misma queda auditada (y encadenada), así el registro refleja
+    quién comprobó la integridad y cuándo.
+    """
+    from ..audit_chain import verify_chain
+
+    result = verify_chain(db)
+    estado = "íntegra" if result["ok"] else f"ROTA en id {result['rotaEnId']}"
+    db.add(models.AuditEntry(
+        ts=now_utc(), patient_dni=None, actor=f"{user.nombres} {user.apellidos}", actor_dni=user.dni,
+        rol="admin", accion=f"Verificó la integridad de la auditoría ({estado})", ref="—",
+        ip=_ip(request), disp="Web · Admin",
+    ))
+    db.commit()
+    return result
+
+
 @router.post("/tokens/{code}/revoke")
 def admin_revoke_token(code: str, request: Request, user: models.User = Depends(require_role("admin")), db: Session = Depends(get_db)):
     """El admin puede revocar cualquier token del sistema (no solo los propios)."""

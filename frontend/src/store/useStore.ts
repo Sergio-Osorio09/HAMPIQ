@@ -46,6 +46,16 @@ export interface EmgPatient {
   sexo: string
 }
 
+/** Resultado de la verificación de integridad de la cadena de auditoría. */
+export interface AuditCheck {
+  ok: boolean
+  total: number
+  verificadas: number
+  legado: number
+  rotaEnId: number | null
+  motivo: string | null
+}
+
 /** Identidad del paciente que un médico atiende tras validar su token. */
 export interface GrantPatient {
   dni: string
@@ -234,6 +244,8 @@ export interface Store {
   // administración
   revokeAdminToken: (code: string) => Promise<void>
   toggleUserActive: (dni: string) => Promise<void>
+  auditCheck: AuditCheck | null
+  verifyAudit: () => Promise<void>
 
   openMedModal: (kind: 'nota' | 'receta' | 'estudio') => void
   closeMedModal: () => void
@@ -681,6 +693,23 @@ export const useStore = create<Store>((set, get) => ({
       const [allUsers, audit] = await Promise.all([api.get<Account[]>('/admin/users'), api.get<AuditEntry[]>('/admin/audit')])
       set({ allUsers, audit })
       get().showToast(updated.activo ? 'Usuario reactivado.' : 'Usuario desactivado.', updated.activo ? 'ok' : 'info')
+    } catch (e) {
+      get().showToast(errMsg(e), 'err')
+    }
+  },
+  auditCheck: null,
+  verifyAudit: async () => {
+    try {
+      const res = await api.get<AuditCheck>('/admin/audit/verify')
+      // La verificación queda auditada: refrescamos la lista para que aparezca.
+      const audit = await api.get<AuditEntry[]>('/admin/audit')
+      set({ auditCheck: res, audit })
+      get().showToast(
+        res.ok
+          ? `Auditoría íntegra: ${res.verificadas} entradas verificadas.`
+          : `¡Integridad ROTA en la entrada ${res.rotaEnId}!`,
+        res.ok ? 'ok' : 'err',
+      )
     } catch (e) {
       get().showToast(errMsg(e), 'err')
     }

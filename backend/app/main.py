@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
+from . import audit_chain  # noqa: F401 — registra el listener que encadena la auditoría
 from .config import CORS_ORIGINS
 from .database import Base, SessionLocal, engine, run_light_migrations
 from .routers import account, admin, audit, auth, card, catalog, clinical, emergency, mfa, tokens
