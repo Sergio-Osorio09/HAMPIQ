@@ -70,6 +70,10 @@ class ResetRequest(BaseModel):
     nueva: str
 
 
+class VerifyEmailConfirm(BaseModel):
+    code: str
+
+
 class NoteCreate(BaseModel):
     tipo: str = "Consulta"
     titulo: str

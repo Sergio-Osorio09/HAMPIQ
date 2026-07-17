@@ -15,6 +15,7 @@ export function Profile() {
     openMfaModal, closeMfaModal, setMfaCode, submitMfaModal, mfaModal,
     openPwModal, closePwModal, setPw, submitPw, pwModal, showToast,
     openDeactivate, closeDeactivate, setDeactivatePw, submitDeactivate, deactivateModal,
+    openVerifyEmail, closeVerifyEmail, setVerifyEmailCode, submitVerifyEmail, verifyEmailModal,
   } = useStore()
   const alergiasStr = vitals.alergias.join(', ') || '—'
   const enfermedadesStr = vitals.enfermedades.join(', ') || '—'
@@ -25,6 +26,7 @@ export function Profile() {
   const pwRef = useModalA11y(!!pwModal, closePwModal)
   const mfaRef = useModalA11y(!!mfaModal, closeMfaModal)
   const deactRef = useModalA11y(!!deactivateModal, closeDeactivate)
+  const verifyRef = useModalA11y(!!verifyEmailModal, closeVerifyEmail)
 
   const descargarHistorial = () => {
     const payload = { paciente: nombre, dni: session?.dni, generado: new Date().toISOString(), historial: history }
@@ -46,7 +48,9 @@ export function Profile() {
       <div style={s('background:#fff;border:1px solid #eaeeed;border-radius:18px;padding:24px;margin-bottom:16px;box-shadow:0 1px 2px rgba(15,33,31,.03);')}>
         <div style={s('display:flex;align-items:center;gap:16px;margin-bottom:22px;')}>
           <div style={s('width:64px;height:64px;border-radius:50%;background:linear-gradient(150deg,#0d7d74,#0a5c55);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px;')}>{iniciales}</div>
-          <div style={s('flex:1;')}><div style={s('font-size:20px;font-weight:800;')}>{nombre}</div><div style={s('display:flex;align-items:center;gap:8px;font-size:13px;color:#8a9a98;')}>DNI {session?.dni} <span style={s('font-size:11px;font-weight:700;background:#e7f3f1;color:#0a5c55;padding:3px 8px;border-radius:6px;')}>✓ Verificado con RENIEC</span></div></div>
+          <div style={s('flex:1;')}><div style={s('font-size:20px;font-weight:800;')}>{nombre}</div><div style={s('display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:#8a9a98;')}>DNI {session?.dni} <span style={s('font-size:11px;font-weight:700;background:#e7f3f1;color:#0a5c55;padding:3px 8px;border-radius:6px;')}>✓ Verificado con RENIEC</span>{session?.correoVerificado
+            ? <span data-testid="email-verified-badge" style={s('font-size:11px;font-weight:700;background:#e7f3f1;color:#0a5c55;padding:3px 8px;border-radius:6px;')}>✓ Correo verificado</span>
+            : <button data-testid="email-verify-cta" onClick={() => void openVerifyEmail()} style={s('font-size:11px;font-weight:700;background:#fff7e8;color:#9a6700;border:1px solid #f3e2bf;padding:3px 8px;border-radius:6px;cursor:pointer;')}>⚠ Correo sin verificar — Verificar ahora</button>}</div></div>
         </div>
         <div className="hq-grid" style={s('display:grid;grid-template-columns:1fr 1fr;gap:16px;')}>
           <div><label style={s('display:block;font-size:12px;font-weight:600;color:#8a9a98;margin-bottom:6px;')}>Correo electrónico</label><input value={profile.correo} readOnly style={s(PFIELD)} /></div>
@@ -166,6 +170,29 @@ export function Profile() {
             <div style={s('display:flex;gap:10px;')}>
               <button onClick={closeDeactivate} style={s('flex:1;border:1.5px solid #d4e0de;background:#fff;color:#516160;font-size:14px;font-weight:600;padding:12px;border-radius:10px;cursor:pointer;')}>Cancelar</button>
               <button data-testid="deactivate-submit" onClick={submitDeactivate} disabled={deactivateModal.loading} style={s('flex:1;border:none;background:#c0202f;color:#fff;font-size:14px;font-weight:700;padding:12px;border-radius:10px;cursor:pointer;')}>{deactivateModal.loading ? 'Desactivando…' : 'Desactivar cuenta'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {verifyEmailModal && (
+        <div onClick={closeVerifyEmail} style={s('position:fixed;inset:0;background:rgba(15,33,31,.45);display:flex;align-items:center;justify-content:center;z-index:60;padding:20px;')}>
+          <div data-testid="verify-email-modal" ref={verifyRef} role="dialog" aria-modal="true" aria-label="Verificar correo" onClick={(e) => e.stopPropagation()} style={s('background:#fff;border-radius:18px;padding:26px;width:100%;max-width:420px;box-shadow:0 30px 70px -20px rgba(10,59,55,.4);animation:hq-pop .25s ease both;')}>
+            <h2 style={s('font-size:20px;font-weight:800;margin:0 0 4px;')}>Verificar correo electrónico</h2>
+            <p style={s('font-size:13.5px;color:#516160;margin:0 0 16px;')}>{verifyEmailModal.info || `Enviamos un código de 6 dígitos a ${profile.correo}.`}</p>
+            {verifyEmailModal.demoCode && (
+              <div style={s('background:#fff7e8;border:1px solid #f3e2bf;border-radius:10px;padding:11px 14px;margin-bottom:14px;')}>
+                <div style={s('font-size:10.5px;font-weight:700;color:#9a6700;letter-spacing:.06em;margin-bottom:4px;')}>MODO DEMO — CÓDIGO RECIBIDO “POR CORREO”</div>
+                <div data-testid="verify-email-democode" style={s("font-family:'JetBrains Mono',monospace;font-size:16px;font-weight:700;letter-spacing:.2em;")}>{verifyEmailModal.demoCode}</div>
+              </div>
+            )}
+            <label style={s('display:block;font-size:13px;font-weight:600;margin-bottom:7px;')}>Código de 6 dígitos</label>
+            <Box as="input" data-testid="verify-email-code" value={verifyEmailModal.code} onChange={(e) => setVerifyEmailCode(e.target.value)} inputMode="numeric" maxLength={6} placeholder="000000"
+              css={MODAL_FIELD + "font-family:'JetBrains Mono',monospace;letter-spacing:.3em;text-align:center;font-size:20px;margin-bottom:16px;"} focus={FOCUS} />
+            {verifyEmailModal.error && <div style={s('background:#fdeaec;border:1px solid #f5c9ce;color:#c0202f;font-size:13px;padding:10px 13px;border-radius:9px;margin-bottom:14px;')}><span data-testid="verify-email-error">{verifyEmailModal.error}</span></div>}
+            <div style={s('display:flex;gap:10px;')}>
+              <button onClick={closeVerifyEmail} style={s('flex:1;border:1.5px solid #d4e0de;background:#fff;color:#516160;font-size:14px;font-weight:600;padding:12px;border-radius:10px;cursor:pointer;')}>Cancelar</button>
+              <button data-testid="verify-email-submit" onClick={submitVerifyEmail} disabled={verifyEmailModal.loading} style={s('flex:1;border:none;background:#0d7d74;color:#fff;font-size:14px;font-weight:700;padding:12px;border-radius:10px;cursor:pointer;')}>{verifyEmailModal.loading ? 'Verificando…' : 'Verificar'}</button>
             </div>
           </div>
         </div>

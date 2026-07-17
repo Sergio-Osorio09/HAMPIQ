@@ -20,7 +20,8 @@ def seed_if_empty(db: Session) -> None:
         prof = juan_profile if u["dni"] == data.PATIENT_DNI else {}
         db.add(models.User(
             dni=u["dni"], password_hash=hash_password(u["password"]), role=u["role"],
-            nombres=u["nombres"], apellidos=u["apellidos"], extra=u["extra"], **prof,
+            nombres=u["nombres"], apellidos=u["apellidos"], extra=u["extra"],
+            correo_verificado=True, **prof,  # cuentas demo: correo ya verificado
         ))
 
     for dni, r in data.RENIEC.items():
@@ -83,6 +84,7 @@ def seed_if_empty(db: Session) -> None:
             dni=pdni, password_hash=hash_password(u["password"]), role="paciente",
             nombres=u["nombres"], apellidos=u["apellidos"], extra=u["extra"],
             correo=u.get("correo"), telefono=u.get("telefono"), direccion=u.get("direccion"),
+            correo_verificado=True,
         ))
         pv = p["vitals"]
         db.add(models.Vitals(

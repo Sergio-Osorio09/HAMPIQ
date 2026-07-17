@@ -76,6 +76,9 @@ def run_light_migrations() -> None:
             "activo": "BOOLEAN NOT NULL DEFAULT TRUE",
             "failed_logins": "INTEGER NOT NULL DEFAULT 0",
             "locked_until": "TIMESTAMP",
+            # DEFAULT TRUE a propósito: las cuentas ya existentes se dan por
+            # verificadas; solo los registros nuevos (default False del ORM) verifican.
+            "correo_verificado": "BOOLEAN NOT NULL DEFAULT TRUE",
         },
         "auditoria": {
             "prev_hash": "VARCHAR(64)",

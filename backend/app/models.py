@@ -29,6 +29,9 @@ class User(Base):
     # Bloqueo temporal por fuerza bruta: intentos fallidos consecutivos y fin del bloqueo.
     failed_logins = Column(Integer, default=0, nullable=False)
     locked_until = Column(DateTime(timezone=True), nullable=True)
+    # Correo verificado. Default del ORM False (los registros NUEVOS deben verificar);
+    # la migración usa DEFAULT TRUE (las cuentas ya existentes se dan por verificadas).
+    correo_verificado = Column(Boolean, default=False, nullable=False)
 
 
 class ReniecRecord(Base):
@@ -162,6 +165,17 @@ class TokenDenylist(Base):
     __tablename__ = "jwt_denylist"
     jti = Column(String, primary_key=True)
     exp = Column(DateTime(timezone=True), nullable=False)
+
+
+class EmailVerification(Base):
+    """Código de verificación de correo (6 dígitos, hasheado, TTL corto, un uso)."""
+    __tablename__ = "verificaciones_correo"
+    id = Column(Integer, primary_key=True)
+    user_dni = Column(String(8), index=True, nullable=False)
+    code_hash = Column(String, index=True, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    used = Column(Boolean, default=False, nullable=False)
 
 
 class PasswordReset(Base):

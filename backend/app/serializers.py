@@ -9,6 +9,7 @@ def user_out(u: models.User) -> dict:
         "mfaEnabled": bool(u.mfa_enabled),
         "notifEmail": bool(u.notif_email), "notifSMS": bool(u.notif_sms), "notifPush": bool(u.notif_push),
         "activo": bool(u.activo),
+        "correoVerificado": bool(u.correo_verificado),
     }
 
 

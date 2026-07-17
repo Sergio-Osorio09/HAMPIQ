@@ -36,6 +36,7 @@ export interface Account {
   notifSMS?: boolean
   notifPush?: boolean
   activo?: boolean
+  correoVerificado?: boolean
 }
 
 /** Identidad mínima del paciente que se muestra en el modo emergencia. */
@@ -154,6 +155,7 @@ export interface Store {
   mfaModal: MfaModal | null
   pwModal: PwModal | null
   deactivateModal: { password: string; error: string; loading: boolean } | null
+  verifyEmailModal: { code: string; demoCode: string; info: string; error: string; loading: boolean } | null
 
   // datos del backend
   tokens: Token[]
@@ -241,6 +243,12 @@ export interface Store {
   setDeactivatePw: (v: string) => void
   submitDeactivate: () => Promise<void>
 
+  // verificación de correo
+  openVerifyEmail: () => Promise<void>
+  closeVerifyEmail: () => void
+  setVerifyEmailCode: (v: string) => void
+  submitVerifyEmail: () => Promise<void>
+
   // administración
   revokeAdminToken: (code: string) => Promise<void>
   toggleUserActive: (dni: string) => Promise<void>
@@ -308,6 +316,7 @@ export const useStore = create<Store>((set, get) => ({
   mfaModal: null,
   pwModal: null,
   deactivateModal: null,
+  verifyEmailModal: null,
 
   tokens: [],
   audit: [],
@@ -673,6 +682,38 @@ export const useStore = create<Store>((set, get) => ({
       get().showToast('Tu cuenta fue desactivada. Ya no podrás iniciar sesión.', 'info')
     } catch (e) {
       set((s) => (s.deactivateModal ? { deactivateModal: { ...s.deactivateModal, loading: false, error: errMsg(e) } } : {}))
+    }
+  },
+
+  // ---------- verificación de correo ----------
+  openVerifyEmail: async () => {
+    set({ verifyEmailModal: { code: '', demoCode: '', info: '', error: '', loading: true } })
+    try {
+      const r = await api.post<{ ok: boolean; yaVerificado?: boolean; message?: string; demoCode?: string }>('/account/verify-email/request')
+      if (r.yaVerificado) {
+        set({ verifyEmailModal: null })
+        get().showToast('Tu correo ya está verificado.', 'info')
+        return
+      }
+      set((s) => (s.verifyEmailModal ? { verifyEmailModal: { ...s.verifyEmailModal, loading: false, info: r.message || '', demoCode: r.demoCode || '' } } : {}))
+    } catch (e) {
+      set({ verifyEmailModal: null })
+      get().showToast(errMsg(e), 'err')
+    }
+  },
+  closeVerifyEmail: () => set({ verifyEmailModal: null }),
+  setVerifyEmailCode: (v) => set((s) => (s.verifyEmailModal ? { verifyEmailModal: { ...s.verifyEmailModal, code: v.replace(/\D/g, '').slice(0, 6), error: '' } } : {})),
+  submitVerifyEmail: async () => {
+    const m = get().verifyEmailModal
+    if (!m) return
+    if (!/^\d{6}$/.test(m.code)) { set({ verifyEmailModal: { ...m, error: 'Ingresa el código de 6 dígitos.' } }); return }
+    set({ verifyEmailModal: { ...m, loading: true, error: '' } })
+    try {
+      const user = await api.post<Account>('/account/verify-email/confirm', { code: m.code })
+      set({ session: user, verifyEmailModal: null })
+      get().showToast('Correo verificado correctamente.', 'ok')
+    } catch (e) {
+      set((s) => (s.verifyEmailModal ? { verifyEmailModal: { ...s.verifyEmailModal, loading: false, error: errMsg(e) } } : {}))
     }
   },
 
