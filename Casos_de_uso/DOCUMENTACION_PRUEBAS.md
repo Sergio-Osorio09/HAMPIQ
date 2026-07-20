@@ -5,6 +5,17 @@
 
 Se automatizaron **10 casos de prueba** de HAMPIQ (los flujos más importantes, varios con su **flujo principal** y su **flujo alterno**), dando un total de **13 pruebas**.
 
+> **📌 Plan de Control de Calidad (Grupo 5).** Para el documento formal de calidad se preparó una
+> **batería curada de 6 pruebas (CC-01…CC-06)** en `Tests/ControlCalidadTests.cs` — 3 de funcionalidad
+> correcta (CU-02, CU-03, CU-05) y 3 de seguridad/vulnerabilidades — con evidencia en `Evidencias/CC-0X-*.png`.
+> Detalle en **`PLAN_DE_CONTROL_DE_CALIDAD.md`** / **`PLAN_DE_CONTROL_DE_CALIDAD_Grupo5.docx`**.
+> Ejecutar solo esa batería: `dotnet test --filter "TestCategory=ControlCalidad"`.
+>
+> **Estado de defectos y vulnerabilidades:** los 4 defectos (BUG-001…004) y las 3 vulnerabilidades
+> (VULN-001…003) descritos más abajo **ya fueron corregidos** en el avance. Sus pruebas se conservan
+> como **regresión** y ahora **pasan en verde** (afirman el comportamiento correcto/seguro); ya no
+> «fallan a propósito». Las secciones siguientes describen el defecto/vulnerabilidad original y su verificación.
+
 ## Resumen de ejecución
 
 | # | Prueba | Caso | Flujo | Resultado |

@@ -307,11 +307,37 @@ Hallazgos documentados: **VULN-004** (política de contraseñas débil, solo lon
 
 **Ejecutar solo el análisis de seguridad:** `dotnet test --filter "TestCategory=Seguridad"` (los 3 fallan = 3 vulnerabilidades reproducidas).
 
-Estado global de la batería: **20 pruebas — 13 en verde (funcionales) + 7 en rojo por diseño (4 defectos + 3 vulnerabilidades)**.
+Estado global de la batería tras el avance: **todas las pruebas en verde**. Los 4 defectos
+(BUG-001…004) y las 3 vulnerabilidades (VULN-001…003) fueron **corregidos**, por lo que sus
+pruebas ahora afirman el comportamiento correcto/seguro y quedan como **regresión** (verde =
+arreglo verificado). Los tests que antes «fallaban a propósito» ya **no** lo hacen.
 
 ---
 
-## 11. Notas y limitaciones
+## 11. Batería de Control de Calidad (CC-01…CC-06)
+
+Para el **Plan de Control de Calidad de Software** (Grupo 5) se seleccionó una **batería curada de
+6 pruebas** con las funciones más importantes del proyecto, equilibrando **funcionalidad correcta**
+y **seguridad/vulnerabilidades**. Está en `Tests/ControlCalidadTests.cs` (categoría `ControlCalidad`)
+y cada prueba genera su captura de evidencia (`Evidencias/CC-0X-*.png`).
+
+| Código | Prueba | Tipo | Caso de uso |
+|--------|--------|------|-------------|
+| **CC-01** | `CC01_Login_PacienteValido_AccedeASuPanel` | Funcional | CU-02 |
+| **CC-02** | `CC02_CompartirAcceso_GeneraTokenTemporalConFormatoValido` | Funcional | CU-03 |
+| **CC-03** | `CC03_Emergencia_SoloExponeDatosVitales` | Funcional | CU-05 |
+| **CC-04** | `CC04_Seguridad_SesionNoAccesibleDesdeJavaScript` | Seguridad | Transversal |
+| **CC-05** | `CC05_Seguridad_LogoutInvalidaLaSesionEnServidor` | Seguridad | CU-02 |
+| **CC-06** | `CC06_Seguridad_AccesoRapidoNoConcedeAdminSinLogin` | Seguridad | CU-02 |
+
+**Ejecutar solo la batería CC:** `dotnet test --filter "TestCategory=ControlCalidad"` (6/6 verde, ~37 s).
+
+> El documento formal del plan (objetivos, estándares, roles, hitos, KPIs, paso a paso y evidencia
+> embebida) está en **`PLAN_DE_CONTROL_DE_CALIDAD_Grupo5.docx`** y su espejo **`PLAN_DE_CONTROL_DE_CALIDAD.md`**.
+
+---
+
+## 12. Notas y limitaciones
 - HAMPIQ usa **datos de demostración (mock)**; las credenciales y los datos vitales son fijos de la semilla del backend.
 - Cada ejecución de CP-02 genera un token nuevo (se acumulan en la BD SQLite local; no afecta a las pruebas).
 - Las pruebas corren de forma **secuencial**. Para ejecutarlas en paralelo (como en el Lab 2) se puede añadir `[Parallelizable(ParallelScope.Fixtures)]`; dado que comparten la misma cuenta de paciente, lo dejamos secuencial para máxima estabilidad.
