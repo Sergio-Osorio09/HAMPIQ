@@ -15,7 +15,7 @@ export function AdminPanel() {
     <div data-testid="admin-panel" style={s('animation:hq-fade .35s ease both;')}>
       <h1 style={s('font-size:30px;font-weight:800;letter-spacing:-.025em;margin:0 0 6px;')}>Panel general</h1>
       <p style={s('font-size:14.5px;color:#516160;margin:0 0 26px;')}>Supervisión operativa de la plataforma Hampiq.</p>
-      <div style={s('display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:18px;')}>
+      <div className="hq-grid-2" style={s('display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:18px;')}>
         <div style={s(STAT)}><div style={s('font-size:12.5px;color:#516160;margin-bottom:8px;')}>Usuarios registrados</div><div style={s('font-size:30px;font-weight:800;')}>{allUsers.length}</div></div>
         <div style={s(STAT)}><div style={s('font-size:12.5px;color:#516160;margin-bottom:8px;')}>Tokens activos</div><div style={s('font-size:30px;font-weight:800;color:#0d7d74;')}>{tokensActivos}</div></div>
         <div style={s(STAT)}><div style={s('font-size:12.5px;color:#516160;margin-bottom:8px;')}>Accesos (24h)</div><div style={s('font-size:30px;font-weight:800;')}>{accesosHoy}</div></div>

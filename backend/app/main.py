@@ -3,15 +3,17 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
+from . import audit_chain  # noqa: F401 — registra el listener que encadena la auditoría
 from .config import CORS_ORIGINS
-from .database import Base, SessionLocal, engine
-from .routers import account, admin, audit, auth, catalog, clinical, emergency, mfa, tokens
+from .database import Base, SessionLocal, engine, run_light_migrations
+from .routers import account, admin, audit, auth, card, catalog, clinical, emergency, mfa, tokens
 from .seed import seed_if_empty
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
+    run_light_migrations()  # columnas nuevas sobre BDs ya sembradas (idempotente)
     db = SessionLocal()
     try:
         seed_if_empty(db)
@@ -47,7 +49,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for module in (auth, account, mfa, catalog, tokens, clinical, audit, emergency, admin):
+for module in (auth, account, mfa, catalog, tokens, clinical, audit, emergency, admin, card):
     app.include_router(module.router)
 
 

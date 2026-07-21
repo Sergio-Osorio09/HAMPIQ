@@ -55,6 +55,9 @@ def get_current_user(
     user = db.query(models.User).filter(models.User.dni == payload.get("sub")).first()
     if not user:
         raise HTTPException(status_code=401, detail="Usuario no encontrado")
+    if not user.activo:
+        # Cuenta desactivada (por el usuario o un admin): la sesión existente muere.
+        raise HTTPException(status_code=401, detail="Esta cuenta está desactivada.")
     return user
 
 

@@ -1,12 +1,14 @@
 import { s } from '@/lib/style'
+import { useIsMobile } from '@/lib/useMediaQuery'
 import { useStore } from '@/store/useStore'
 
 export function Landing() {
   const { goLogin, goRegister, quickPaciente, quickMedico, goEmergency, quickAdmin } = useStore()
+  const isMobile = useIsMobile()
 
   return (
     <div style={s('min-height:100vh;display:flex;flex-direction:column;background:radial-gradient(1200px 600px at 80% -10%, #d8efeb 0%, rgba(216,239,235,0) 60%), #ffffff;')}>
-      <header style={s('display:flex;align-items:center;justify-content:space-between;padding:22px 48px;max-width:1280px;width:100%;margin:0 auto;')}>
+      <header style={s(`display:flex;align-items:center;justify-content:space-between;padding:${isMobile ? '16px 18px' : '22px 48px'};max-width:1280px;width:100%;margin:0 auto;`)}>
         <div style={s('display:flex;align-items:center;gap:11px;')}>
           <div style={s('width:38px;height:38px;border-radius:11px;background:linear-gradient(150deg,#0d7d74,#0a5c55);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px -6px #0d7d7488;position:relative;')}>
             <svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M12 3v18M3 12h18" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" /></svg>
@@ -18,24 +20,24 @@ export function Landing() {
           </div>
         </div>
         <div style={s('display:flex;align-items:center;gap:10px;')}>
-          <button data-testid="landing-login" onClick={goLogin} style={s('border:none;background:transparent;font-size:14.5px;font-weight:600;color:#0f211f;padding:11px 18px;border-radius:10px;cursor:pointer;')}>Iniciar sesión</button>
+          <button data-testid="landing-login" onClick={goLogin} style={s(`border:none;background:transparent;font-size:14.5px;font-weight:600;color:#0f211f;padding:11px 18px;border-radius:10px;cursor:pointer;${isMobile ? 'display:none;' : ''}`)}>Iniciar sesión</button>
           <button data-testid="landing-register" onClick={goRegister} style={s('border:none;background:#0d7d74;color:#fff;font-size:14.5px;font-weight:600;padding:11px 20px;border-radius:10px;cursor:pointer;box-shadow:0 8px 18px -8px #0d7d74cc;')}>Crear cuenta</button>
         </div>
       </header>
 
-      <div style={s('flex:1;display:flex;align-items:center;max-width:1280px;width:100%;margin:0 auto;padding:24px 48px 48px;gap:56px;')}>
+      <div style={s(`flex:1;display:flex;align-items:center;max-width:1280px;width:100%;margin:0 auto;${isMobile ? 'flex-direction:column;align-items:stretch;padding:20px 18px 36px;gap:32px;' : 'padding:24px 48px 48px;gap:56px;'}`)}>
         <div style={s('flex:1;max-width:560px;animation:hq-fade .6s ease both;')}>
           <div style={s('display:inline-flex;align-items:center;gap:8px;background:#e7f3f1;border:1px solid #c9e6e1;color:#0a5c55;font-size:12.5px;font-weight:600;padding:7px 13px;border-radius:100px;margin-bottom:24px;')}>
             <span style={s('width:7px;height:7px;border-radius:50%;background:#0d7d74;display:inline-block;animation:hq-pulse 2s infinite;')} />
             Plataforma de interoperabilidad clínica · Perú
           </div>
-          <h1 style={s('font-size:54px;line-height:1.03;letter-spacing:-.035em;font-weight:800;margin:0 0 20px;text-wrap:balance;')}>Tu historial clínico,<br /><span style={s('color:#0d7d74;')}>donde tú decides.</span></h1>
-          <p style={s('font-size:17.5px;line-height:1.6;color:#516160;margin:0 0 32px;max-width:480px;')}>Hampiq centraliza tu historia médica y te devuelve el control: comparte tu información con un médico mediante un <strong style={s('color:#0f211f;')}>token temporal</strong>, atiende emergencias con un <strong style={s('color:#0f211f;')}>código QR</strong> y revisa cada acceso en una auditoría inmutable.</p>
-          <div style={s('display:flex;gap:12px;margin-bottom:40px;')}>
-            <button onClick={goRegister} style={s('border:none;background:#0d7d74;color:#fff;font-size:15.5px;font-weight:700;padding:15px 26px;border-radius:12px;cursor:pointer;box-shadow:0 12px 26px -10px #0d7d74cc;')}>Crear mi cuenta</button>
-            <button onClick={goLogin} style={s('border:1.5px solid #d4e0de;background:#fff;color:#0f211f;font-size:15.5px;font-weight:700;padding:15px 26px;border-radius:12px;cursor:pointer;')}>Ya tengo cuenta</button>
+          <h1 style={s(`font-size:${isMobile ? '34px' : '54px'};line-height:1.05;letter-spacing:-.035em;font-weight:800;margin:0 0 20px;text-wrap:balance;`)}>Tu historial clínico,<br /><span style={s('color:#0d7d74;')}>donde tú decides.</span></h1>
+          <p style={s(`font-size:${isMobile ? '15.5px' : '17.5px'};line-height:1.6;color:#516160;margin:0 0 32px;max-width:480px;`)}>Hampiq centraliza tu historia médica y te devuelve el control: comparte tu información con un médico mediante un <strong style={s('color:#0f211f;')}>token temporal</strong>, atiende emergencias con un <strong style={s('color:#0f211f;')}>código QR</strong> y revisa cada acceso en una auditoría inmutable.</p>
+          <div style={s(`display:flex;gap:12px;margin-bottom:40px;flex-wrap:wrap;${isMobile ? '' : ''}`)}>
+            <button onClick={goRegister} style={s(`border:none;background:#0d7d74;color:#fff;font-size:15.5px;font-weight:700;padding:15px 26px;border-radius:12px;cursor:pointer;box-shadow:0 12px 26px -10px #0d7d74cc;${isMobile ? 'flex:1;' : ''}`)}>Crear mi cuenta</button>
+            <button onClick={goLogin} style={s(`border:1.5px solid #d4e0de;background:#fff;color:#0f211f;font-size:15.5px;font-weight:700;padding:15px 26px;border-radius:12px;cursor:pointer;${isMobile ? 'flex:1;' : ''}`)}>Ya tengo cuenta</button>
           </div>
-          <div style={s('display:flex;gap:26px;')}>
+          <div style={s('display:flex;gap:26px;flex-wrap:wrap;')}>
             <div style={s('display:flex;align-items:center;gap:9px;font-size:13.5px;color:#516160;font-weight:500;')}><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 2l8 3v6c0 5-3.5 8.5-8 11-4.5-2.5-8-6-8-11V5l8-3z" stroke="#0d7d74" strokeWidth="1.8" strokeLinejoin="round" /></svg>Cifrado HTTPS/TLS</div>
             <div style={s('display:flex;align-items:center;gap:9px;font-size:13.5px;color:#516160;font-weight:500;')}><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="#0d7d74" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>Auditoría inmutable</div>
           </div>
@@ -67,7 +69,7 @@ export function Landing() {
         </div>
       </div>
 
-      <div style={s('background:#0f211f;padding:32px 48px;')}>
+      <div style={s(`background:#0f211f;padding:${isMobile ? '24px 18px' : '32px 48px'};`)}>
         <div style={s('max-width:1280px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;')}>
           <div style={s('color:#9fc4bf;font-size:13.5px;font-weight:500;')}>Accede a la demostración por rol — pruébala como cada actor del sistema:</div>
           <div style={s('display:flex;gap:10px;flex-wrap:wrap;')}>

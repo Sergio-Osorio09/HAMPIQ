@@ -80,3 +80,57 @@ input:focus,
 select:focus {
   outline: none;
 }
+
+/* ===== Responsive / móvil =====
+   El estilo del proyecto es inline (sin media queries en el markup), así que
+   estas clases utilitarias son el punto único donde adaptamos la maquetación a
+   pantallas pequeñas. Se aplican por `className` sobre contenedores concretos.
+   Usamos !important porque compiten contra estilos inline (mayor especificidad). */
+
+/* Evita el scroll horizontal accidental en móvil (tablas anchas usan .hq-xscroll). */
+img,
+svg {
+  max-width: 100%;
+}
+
+/* Accesibilidad: respeta la preferencia del usuario de reducir el movimiento. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 768px) {
+  html,
+  body {
+    overflow-x: hidden;
+  }
+
+  /* Rejillas de tarjetas/estadísticas: colapsan a una sola columna. */
+  .hq-grid {
+    grid-template-columns: 1fr !important;
+  }
+  /* Filas de 4 tiles (paneles): 2×2 en móvil en vez de estirarse. */
+  .hq-grid-2 {
+    grid-template-columns: 1fr 1fr !important;
+  }
+  /* Reduce el gap general de las rejillas colapsadas. */
+  .hq-grid,
+  .hq-grid-2 {
+    gap: 12px !important;
+  }
+
+  /* Tablas: en vez de aplastar columnas, se desplazan en horizontal.
+     !important porque las tarjetas de tabla llevan overflow:hidden inline. */
+  .hq-xscroll {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .hq-xmin {
+    min-width: 560px;
+  }
+}

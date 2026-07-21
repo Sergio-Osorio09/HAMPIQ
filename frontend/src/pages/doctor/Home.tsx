@@ -6,27 +6,28 @@ import { PATIENTS } from '@/services/seed'
 const STAT = 'background:#fff;border:1px solid #eaeeed;border-radius:16px;padding:20px;'
 
 export function DoctorHome() {
-  const { audit, recetas, history, pgo } = useStore()
+  const { audit, recetas, history, pgo, session } = useStore()
   const medConsultas = computeMedConsultas(audit)
   const medStats = { total: medConsultas.length }
+  const nombre = session ? `${session.nombres} ${session.apellidos}` : ''
 
   return (
     <div data-testid="doctor-home" style={s('animation:hq-fade .35s ease both;')}>
-      <div style={s('display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:26px;')}>
+      <div style={s('display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:26px;')}>
         <div>
           <div style={s('font-size:13.5px;color:#516160;font-weight:500;margin-bottom:4px;')}>Bienvenida,</div>
-          <h1 style={s('font-size:30px;font-weight:800;letter-spacing:-.025em;margin:0;')}>Dra. Ana María Flores</h1>
-          <div style={s('font-size:13px;color:#8a9a98;margin-top:4px;')}>CMP 58213 · Neumología</div>
+          <h1 style={s('font-size:30px;font-weight:800;letter-spacing:-.025em;margin:0;')}>{nombre}</h1>
+          <div style={s('font-size:13px;color:#8a9a98;margin-top:4px;')}>{session?.extra || 'Médico'}</div>
         </div>
         <button onClick={() => pgo('doctor')} style={s('border:none;background:#0d7d74;color:#fff;font-size:14.5px;font-weight:700;padding:12px 20px;border-radius:11px;cursor:pointer;box-shadow:0 10px 22px -10px #0d7d74cc;display:flex;align-items:center;gap:8px;')}>🩺 Consultar por token</button>
       </div>
-      <div style={s('display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:18px;')}>
+      <div className="hq-grid-2" style={s('display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:18px;')}>
         <div style={s(STAT)}><div style={s('font-size:12.5px;color:#516160;margin-bottom:8px;')}>Consultas realizadas</div><div style={s('font-size:30px;font-weight:800;color:#1d4ed8;')}>{medStats.total}</div></div>
         <div style={s(STAT)}><div style={s('font-size:12.5px;color:#516160;margin-bottom:8px;')}>Pacientes</div><div style={s('font-size:30px;font-weight:800;')}>3</div></div>
         <div style={s(STAT)}><div style={s('font-size:12.5px;color:#516160;margin-bottom:8px;')}>Recetas emitidas</div><div style={s('font-size:30px;font-weight:800;color:#0d7d74;')}>{recetas.length}</div></div>
         <div style={s(STAT)}><div style={s('font-size:12.5px;color:#516160;margin-bottom:8px;')}>Notas agregadas</div><div style={s('font-size:30px;font-weight:800;')}>{history.filter((e) => e.nuevo).length}</div></div>
       </div>
-      <div style={s('display:grid;grid-template-columns:1.3fr 1fr;gap:16px;')}>
+      <div className="hq-grid" style={s('display:grid;grid-template-columns:1.3fr 1fr;gap:16px;')}>
         <div style={s('background:#0f211f;border-radius:18px;padding:24px;color:#fff;position:relative;overflow:hidden;')}>
           <div style={s('position:absolute;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,#0d7d7444,transparent 70%);top:-70px;right:-50px;')} />
           <div style={s('position:relative;')}>

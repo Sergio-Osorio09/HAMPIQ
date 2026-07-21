@@ -23,11 +23,11 @@ export function DoctorAccess() {
     <div style={s('animation:hq-fade .35s ease both;')}>
       {docGranted ? (
         <div>
-          <div data-testid="doc-granted" style={s('background:#e7f3f1;border:1px solid #c9e6e1;border-radius:14px;padding:14px 20px;margin-bottom:22px;display:flex;align-items:center;justify-content:space-between;gap:16px;')}>
+          <div data-testid="doc-granted" style={s('background:#e7f3f1;border:1px solid #c9e6e1;border-radius:14px;padding:14px 20px;margin-bottom:22px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;')}>
             <div style={s('display:flex;align-items:center;gap:12px;')}><span style={s('width:36px;height:36px;border-radius:10px;background:#0d7d74;color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;flex:none;')}>✓</span><div><div style={s('font-size:14px;font-weight:700;color:#0a5c55;')}>Acceso autorizado al historial de {pacNombre}</div><div style={s('font-size:12.5px;color:#5a7a76;')}>Token {doc.grantCode} · acceso de solo lectura</div></div></div>
             <div style={s('text-align:right;')}><div style={s('font-size:11px;color:#5a7a76;font-weight:600;')}>EXPIRA EN</div><div style={s("font-size:20px;font-weight:800;color:#0a5c55;font-family:'JetBrains Mono',monospace;")}>{docGrantRem}</div></div>
           </div>
-          <div style={s('display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;')}>
+          <div style={s('display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:20px;')}>
             <div style={s('display:flex;align-items:center;gap:14px;')}><div style={s('width:48px;height:48px;border-radius:50%;background:linear-gradient(150deg,#0d7d74,#0a5c55);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px;')}>{pacIniciales}</div><div><div data-testid="doc-patient-name" style={s('font-size:20px;font-weight:800;')}>{pacNombre}</div><div style={s('font-size:13px;color:#8a9a98;')}>{pacMeta}</div></div></div>
             <button onClick={cerrarAccesoMedico} style={s('border:1px solid #d4e0de;background:#fff;color:#516160;font-size:13px;font-weight:600;padding:10px 16px;border-radius:9px;cursor:pointer;')}>Cerrar acceso</button>
           </div>
@@ -36,10 +36,10 @@ export function DoctorAccess() {
             <span style={s('font-size:12.5px;font-weight:600;background:#eaf2ff;color:#1d4ed8;padding:7px 13px;border-radius:9px;')}>🫁 {enfermedadesStr}</span>
           </div>
 
-          <div style={s('display:flex;gap:10px;margin-bottom:24px;')}>
-            <button onClick={() => openMedModal('nota')} style={s('flex:1;border:none;background:#0d7d74;color:#fff;font-size:14px;font-weight:700;padding:13px;border-radius:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 10px 22px -12px #0d7d74cc;')}>📝 Registrar nota clínica</button>
-            <button onClick={() => openMedModal('receta')} style={s('flex:1;border:1.5px solid #d4e0de;background:#fff;color:#0f211f;font-size:14px;font-weight:700;padding:13px;border-radius:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;')}>💊 Emitir receta</button>
-            <button onClick={() => openMedModal('estudio')} style={s('flex:1;border:1.5px solid #d4e0de;background:#fff;color:#0f211f;font-size:14px;font-weight:700;padding:13px;border-radius:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;')}>🔬 Solicitar estudio</button>
+          <div style={s('display:flex;gap:10px;flex-wrap:wrap;margin-bottom:24px;')}>
+            <button onClick={() => openMedModal('nota')} style={s('flex:1;min-width:180px;border:none;background:#0d7d74;color:#fff;font-size:14px;font-weight:700;padding:13px;border-radius:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 10px 22px -12px #0d7d74cc;')}>📝 Registrar nota clínica</button>
+            <button onClick={() => openMedModal('receta')} style={s('flex:1;min-width:150px;border:1.5px solid #d4e0de;background:#fff;color:#0f211f;font-size:14px;font-weight:700;padding:13px;border-radius:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;')}>💊 Emitir receta</button>
+            <button onClick={() => openMedModal('estudio')} style={s('flex:1;min-width:150px;border:1.5px solid #d4e0de;background:#fff;color:#0f211f;font-size:14px;font-weight:700;padding:13px;border-radius:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;')}>🔬 Solicitar estudio</button>
           </div>
 
           {pendingView.length > 0 && (
@@ -82,7 +82,7 @@ export function DoctorAccess() {
             {doc.error && (
               <div style={s('background:#fdeaec;border:1px solid #f5c9ce;color:#c0202f;font-size:13px;font-weight:500;padding:11px 14px;border-radius:10px;margin-top:14px;display:flex;align-items:flex-start;gap:8px;')}><span style={s('font-weight:700;')}>!</span><span data-testid="doc-error">{doc.error}</span></div>
             )}
-            <div style={s('font-size:12px;color:#8a9a98;margin-top:14px;text-align:center;line-height:1.7;')}>Demo (multi-paciente): Juan Pérez <strong style={s("font-family:'JetBrains Mono',monospace;")}>HMPQ-7K2D-9F4X</strong><br />Rosa Quispe <strong style={s("font-family:'JetBrains Mono',monospace;")}>HMPQ-4T7N-1B9C</strong> · Diego Ramírez <strong style={s("font-family:'JetBrains Mono',monospace;")}>HMPQ-8D2K-5M3P</strong></div>
+            <div style={s('font-size:12px;color:#8a9a98;margin-top:14px;text-align:center;line-height:1.7;')}>Demo (multi-paciente): Juan Pérez <strong style={s("font-family:'JetBrains Mono',monospace;")}>HMPQ-7K2D-9F4X</strong><br />Rosa Quispe <strong style={s("font-family:'JetBrains Mono',monospace;")}>HMPQ-4T7N-1B9C</strong> · Diego Ramírez <strong style={s("font-family:'JetBrains Mono',monospace;")}>HMPQ-8D2K-5M3P</strong><br />María Torres <strong style={s("font-family:'JetBrains Mono',monospace;")}>HMPQ-6W3R-2J8T</strong> · Valeria Mendoza <strong style={s("font-family:'JetBrains Mono',monospace;")}>HMPQ-9C4X-7F2M</strong></div>
           </div>
         </div>
       )}

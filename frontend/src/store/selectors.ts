@@ -13,9 +13,11 @@ export const TIPO_C: Record<string, { bg: string; fg: string }> = {
   Emergencia: { bg: '#fdeaec', fg: '#c0202f' },
   Laboratorio: { bg: '#eaf2ff', fg: '#1d4ed8' },
   Vacunación: { bg: '#f3ecfc', fg: '#7c3aed' },
+  Imagen: { bg: '#eef1f1', fg: '#3a4a48' },
 }
 export const SEV_C: Record<string, { bg: string; fg: string }> = {
   Leve: { bg: '#fff7e8', fg: '#9a6700' },
+  Moderada: { bg: '#fff4e5', fg: '#9a5a00' },
   Grave: { bg: '#fdeaec', fg: '#c0202f' },
   Normal: { bg: '#e7f3f1', fg: '#0a5c55' },
 }

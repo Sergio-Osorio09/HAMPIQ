@@ -59,7 +59,7 @@ export function Medicines() {
       {!medSelected && (
         <div>
           {medResults.length > 0 && <div style={s('font-size:12.5px;font-weight:700;letter-spacing:.04em;color:#6b7b79;margin-bottom:14px;')}>{medResults.length} MEDICAMENTOS ENCONTRADOS</div>}
-          <div style={s('display:grid;grid-template-columns:repeat(2,1fr);gap:14px;')}>
+          <div className="hq-grid" style={s('display:grid;grid-template-columns:repeat(2,1fr);gap:14px;')}>
             {medResults.map((m) => (
               <Box key={m.id} data-testid={`med-result-${m.id}`} onClick={() => selectMed(m.id)}
                 css="background:#fff;border:1px solid #eaeeed;border-radius:16px;padding:20px;cursor:pointer;box-shadow:0 1px 2px rgba(15,33,31,.03);transition:box-shadow .15s,border-color .15s,transform .15s;"

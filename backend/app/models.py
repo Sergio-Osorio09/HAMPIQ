@@ -20,6 +20,18 @@ class User(Base):
     # MFA (TOTP): el secreto se guarda cifrable en producción; aquí en claro (demo local).
     mfa_secret = Column(String, nullable=True)
     mfa_enabled = Column(Boolean, default=False, nullable=False)
+    # Preferencias de notificación (persistidas; antes eran solo un toggle de UI).
+    notif_email = Column(Boolean, default=True, nullable=False)
+    notif_sms = Column(Boolean, default=True, nullable=False)
+    notif_push = Column(Boolean, default=False, nullable=False)
+    # Cuenta activa; al desactivarla (por el usuario o un admin) no puede iniciar sesión.
+    activo = Column(Boolean, default=True, nullable=False)
+    # Bloqueo temporal por fuerza bruta: intentos fallidos consecutivos y fin del bloqueo.
+    failed_logins = Column(Integer, default=0, nullable=False)
+    locked_until = Column(DateTime(timezone=True), nullable=True)
+    # Correo verificado. Default del ORM False (los registros NUEVOS deben verificar);
+    # la migración usa DEFAULT TRUE (las cuentas ya existentes se dan por verificadas).
+    correo_verificado = Column(Boolean, default=False, nullable=False)
 
 
 class ReniecRecord(Base):
@@ -58,7 +70,14 @@ class Token(Base):
 
 
 class AuditEntry(Base):
-    """Registro inmutable (append-only): nunca se edita ni se borra."""
+    """Registro inmutable (append-only): nunca se edita ni se borra.
+
+    Anti-manipulación: cada entrada se encadena a la anterior con SHA-256
+    (`entry_hash = H(prev_hash | campos)`, calculado en app/audit_chain.py al
+    insertar). Editar o borrar una entrada rompe la cadena y lo detecta
+    GET /admin/audit/verify. Las filas anteriores a esta función quedan con
+    hash NULL («legado») y la cadena comienza en la primera fila con hash.
+    """
     __tablename__ = "auditoria"
     id = Column(Integer, primary_key=True)
     ts = Column(DateTime(timezone=True), server_default=func.now(), index=True)
@@ -70,6 +89,8 @@ class AuditEntry(Base):
     ref = Column(String, nullable=True)
     ip = Column(String, nullable=True)
     disp = Column(String, nullable=True)
+    prev_hash = Column(String(64), nullable=True)
+    entry_hash = Column(String(64), nullable=True, index=True)
 
 
 class ClinicalEvent(Base):
@@ -144,6 +165,33 @@ class TokenDenylist(Base):
     __tablename__ = "jwt_denylist"
     jti = Column(String, primary_key=True)
     exp = Column(DateTime(timezone=True), nullable=False)
+
+
+class EmailVerification(Base):
+    """Código de verificación de correo (6 dígitos, hasheado, TTL corto, un uso)."""
+    __tablename__ = "verificaciones_correo"
+    id = Column(Integer, primary_key=True)
+    user_dni = Column(String(8), index=True, nullable=False)
+    code_hash = Column(String, index=True, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    used = Column(Boolean, default=False, nullable=False)
+
+
+class PasswordReset(Base):
+    """Código de restablecimiento de contraseña (CU: recuperar acceso).
+
+    Se guarda solo el hash SHA-256 del código (si la BD se filtra, los códigos
+    vigentes no sirven). TTL corto y un solo uso; al emitir uno nuevo se
+    invalidan los pendientes del mismo usuario.
+    """
+    __tablename__ = "restablecimientos_password"
+    id = Column(Integer, primary_key=True)
+    user_dni = Column(String(8), index=True, nullable=False)
+    token_hash = Column(String, unique=True, index=True, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    used = Column(Boolean, default=False, nullable=False)
 
 
 class Grant(Base):

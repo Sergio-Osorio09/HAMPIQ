@@ -20,6 +20,12 @@ DATABASE_URL = os.environ.get(
 # memoria sin romperse. Se puede desactivar del todo con HAMPIQ_DISABLE_REDIS=1.
 REDIS_URL = os.environ.get("HAMPIQ_REDIS_URL", "redis://localhost:6379/0")
 
+# URL pública del frontend, usada para construir el enlace del QR de la tarjeta de
+# emergencia (al escanearlo abre la pantalla de Emergencia con el código). Si está
+# vacía, se deriva del Referer/Origin de la petición (útil tras un túnel). En un
+# despliegue real conviene fijarla: HAMPIQ_PUBLIC_URL=https://tu-dominio.
+PUBLIC_URL = os.environ.get("HAMPIQ_PUBLIC_URL", "").strip()
+
 
 # JWT — el secreto se toma de la variable de entorno HAMPIQ_JWT_SECRET. Si no existe,
 # se genera uno aleatorio y se persiste localmente (.jwt_secret, gitignored), para nunca
@@ -57,6 +63,12 @@ def _env_flag(name: str) -> bool:
 
 
 DEMO_EMERGENCY = _env_flag("HAMPIQ_DEMO_EMERGENCY")
+
+# Demo: sin servidor de correo real, el código de restablecimiento de contraseña
+# "se envía" al log del servidor. Con esta bandera activa, POST /auth/forgot lo
+# devuelve además en la respuesta para poder completar el flujo desde la UI.
+# Debe permanecer apagada en producción (el código viajaría por la respuesta HTTP).
+DEMO_RESET = _env_flag("HAMPIQ_DEMO_RESET")
 
 # Desactiva por completo el uso de Redis (usa BD/memoria). Útil en pruebas o si no
 # hay Memurai/Redis instalado. Aunque esté en falso, el cliente degrada solo si no conecta.

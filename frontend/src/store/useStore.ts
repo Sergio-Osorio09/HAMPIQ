@@ -14,7 +14,7 @@ import {
 } from '@/services/seed'
 
 export type Screen = 'landing' | 'auth' | 'emergency' | 'app'
-export type AuthMode = 'login' | 'register'
+export type AuthMode = 'login' | 'register' | 'forgot'
 export type PScreen =
   | 'dashboard' | 'history' | 'share' | 'medicines' | 'card' | 'audit' | 'profile'
   | 'med-home' | 'doctor' | 'med-patients' | 'audit-med' | 'med-rx'
@@ -32,6 +32,29 @@ export interface Account {
   telefono?: string | null
   direccion?: string | null
   mfaEnabled?: boolean
+  notifEmail?: boolean
+  notifSMS?: boolean
+  notifPush?: boolean
+  activo?: boolean
+  correoVerificado?: boolean
+}
+
+/** Identidad mínima del paciente que se muestra en el modo emergencia. */
+export interface EmgPatient {
+  nombre: string
+  dni: string
+  edad: number | null
+  sexo: string
+}
+
+/** Resultado de la verificación de integridad de la cadena de auditoría. */
+export interface AuditCheck {
+  ok: boolean
+  total: number
+  verificadas: number
+  legado: number
+  rotaEnId: number | null
+  motivo: string | null
 }
 
 /** Identidad del paciente que un médico atiende tras validar su token. */
@@ -52,6 +75,13 @@ interface LoginForm {
   dni: string; password: string; error: string
   // Reto MFA en dos pasos (cuando la cuenta tiene verificación activa).
   mfaChallenge: string | null; mfaCode: string; mfaError: string; mfaPending: boolean
+}
+/** Recuperación de contraseña en dos pasos: solicitar código y restablecer. */
+interface ForgotForm {
+  step: 'request' | 'reset'
+  dni: string; correo: string
+  token: string; nueva: string; confirma: string
+  demoToken: string; info: string; error: string; loading: boolean
 }
 interface ShareForm { duration: number; uses: number; generated: Token | null; error: string }
 interface DocState {
@@ -77,6 +107,7 @@ const emptyReg = (): RegForm => ({
   sexo: '', correo: '', telefono: '', password: '', error: '', okFields: false,
 })
 const emptyLogin = (): LoginForm => ({ dni: '', password: '', error: '', mfaChallenge: null, mfaCode: '', mfaError: '', mfaPending: false })
+const emptyForgot = (): ForgotForm => ({ step: 'request', dni: '', correo: '', token: '', nueva: '', confirma: '', demoToken: '', info: '', error: '', loading: false })
 const emptyDoc = (): DocState => ({ tokenInput: '', error: '', granted: false, validating: false })
 const emptyEmg = (): EmgState => ({ codeInput: '', error: '', loaded: false, scanning: false })
 const emptyVitals = (): Vitals => ({
@@ -109,6 +140,7 @@ export interface Store {
   // forms / transient
   reg: RegForm
   login: LoginForm
+  forgot: ForgotForm
   share: ShareForm
   doc: DocState
   emg: EmgState
@@ -122,6 +154,8 @@ export interface Store {
   studyForm: StudyForm
   mfaModal: MfaModal | null
   pwModal: PwModal | null
+  deactivateModal: { password: string; error: string; loading: boolean } | null
+  verifyEmailModal: { code: string; demoCode: string; info: string; error: string; loading: boolean } | null
 
   // datos del backend
   tokens: Token[]
@@ -134,6 +168,7 @@ export interface Store {
   vitals: Vitals
   medicines: Medicine[]
   emgVitals: Vitals | null
+  emgPatient: EmgPatient | null
 
   // ---- actions ----
   tick: () => void
@@ -161,6 +196,12 @@ export interface Store {
   submitMfaLogin: () => Promise<void>
   cancelMfaLogin: () => void
 
+  // recuperación de contraseña
+  goForgot: () => void
+  setForgot: (k: 'dni' | 'correo' | 'token' | 'nueva' | 'confirma', v: string) => void
+  solicitarReset: () => Promise<void>
+  restablecerPassword: () => Promise<void>
+
   setShare: (k: 'duration' | 'uses', v: number) => void
   generarToken: () => Promise<void>
   copiarToken: (code: string) => void
@@ -174,6 +215,8 @@ export interface Store {
   escanearQR: () => void
   validarCodigoEmergencia: () => void
   resetEmergencia: () => void
+  /** Abre Emergencia con un código ya conocido (p. ej. al escanear el QR de la tarjeta). */
+  emergencyFromCode: (code: string) => void
 
   openEvent: (id: string) => void
   closeEvent: () => void
@@ -193,6 +236,24 @@ export interface Store {
   closePwModal: () => void
   setPw: (k: 'actual' | 'nueva' | 'confirma', v: string) => void
   submitPw: () => Promise<void>
+
+  // baja de cuenta (autogestión)
+  openDeactivate: () => void
+  closeDeactivate: () => void
+  setDeactivatePw: (v: string) => void
+  submitDeactivate: () => Promise<void>
+
+  // verificación de correo
+  openVerifyEmail: () => Promise<void>
+  closeVerifyEmail: () => void
+  setVerifyEmailCode: (v: string) => void
+  submitVerifyEmail: () => Promise<void>
+
+  // administración
+  revokeAdminToken: (code: string) => Promise<void>
+  toggleUserActive: (dni: string) => Promise<void>
+  auditCheck: AuditCheck | null
+  verifyAudit: () => Promise<void>
 
   openMedModal: (kind: 'nota' | 'receta' | 'estudio') => void
   closeMedModal: () => void
@@ -217,6 +278,10 @@ function profileFromSession(u: Account): ProfileState {
   return {
     ...cur,
     mfa: !!u.mfaEnabled,
+    // Preferencias de notificación persistidas en el backend (con fallback al default).
+    notifEmail: u.notifEmail ?? cur.notifEmail,
+    notifSMS: u.notifSMS ?? cur.notifSMS,
+    notifPush: u.notifPush ?? cur.notifPush,
     correo: u.correo || '—',
     telefono: u.telefono || '—',
     direccion: u.direccion || '—',
@@ -233,6 +298,7 @@ export const useStore = create<Store>((set, get) => ({
 
   reg: emptyReg(),
   login: emptyLogin(),
+  forgot: emptyForgot(),
   share: { duration: 30, uses: 1, generated: null, error: '' },
   doc: emptyDoc(),
   emg: emptyEmg(),
@@ -249,6 +315,8 @@ export const useStore = create<Store>((set, get) => ({
   studyForm: { tipo: 'Laboratorio', nombre: '', indicacion: '', error: '' },
   mfaModal: null,
   pwModal: null,
+  deactivateModal: null,
+  verifyEmailModal: null,
 
   tokens: [],
   audit: [],
@@ -260,6 +328,7 @@ export const useStore = create<Store>((set, get) => ({
   vitals: emptyVitals(), // se reemplaza con el del backend tras iniciar sesión
   medicines: MEDICINES, // default; se reemplaza con el catálogo de la API
   emgVitals: null,
+  emgPatient: null,
 
   // ---------- navegación ----------
   tick: () => set({ now: Date.now() }),
@@ -267,7 +336,7 @@ export const useStore = create<Store>((set, get) => ({
   pgo: (s) => set({ pscreen: s }),
   goLogin: () => set({ screen: 'auth', authMode: 'login' }),
   goRegister: () => set({ screen: 'auth', authMode: 'register', reg: emptyReg() }),
-  goEmergency: () => set({ screen: 'emergency', emg: emptyEmg(), emgVitals: null }),
+  goEmergency: () => set({ screen: 'emergency', emg: emptyEmg(), emgVitals: null, emgPatient: null }),
   goHome: () => set({ screen: 'landing' }),
 
   showToast: (msg, type = 'ok') => {
@@ -410,6 +479,37 @@ export const useStore = create<Store>((set, get) => ({
   },
   cancelMfaLogin: () => set({ login: emptyLogin() }),
 
+  // ---------- recuperación de contraseña ----------
+  goForgot: () => set((s) => ({ authMode: 'forgot', forgot: { ...emptyForgot(), dni: s.login.dni } })),
+  setForgot: (k, v) => set((s) => ({ forgot: { ...s.forgot, [k]: v, error: '' } })),
+  solicitarReset: async () => {
+    const f = get().forgot
+    if (!/^\d{8}$/.test(f.dni.trim())) { set((s) => ({ forgot: { ...s.forgot, error: 'El DNI debe tener exactamente 8 dígitos.' } })); return }
+    if (!f.correo || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.correo)) { set((s) => ({ forgot: { ...s.forgot, error: 'Ingresa el correo registrado en tu cuenta.' } })); return }
+    set((s) => ({ forgot: { ...s.forgot, loading: true, error: '' } }))
+    try {
+      const r = await api.post<{ ok: boolean; message: string; demoToken?: string }>('/auth/forgot', { dni: f.dni.trim(), correo: f.correo.trim() })
+      set((s) => ({ forgot: { ...s.forgot, loading: false, step: 'reset', info: r.message, demoToken: r.demoToken || '' } }))
+    } catch (e) {
+      set((s) => ({ forgot: { ...s.forgot, loading: false, error: errMsg(e) } }))
+    }
+  },
+  restablecerPassword: async () => {
+    const f = get().forgot
+    if (!f.token.trim()) { set((s) => ({ forgot: { ...s.forgot, error: 'Ingresa el código que recibiste.' } })); return }
+    if (f.nueva.length < 8) { set((s) => ({ forgot: { ...s.forgot, error: 'La nueva contraseña debe tener al menos 8 caracteres.' } })); return }
+    if (f.nueva !== f.confirma) { set((s) => ({ forgot: { ...s.forgot, error: 'Las contraseñas no coinciden.' } })); return }
+    set((s) => ({ forgot: { ...s.forgot, loading: true, error: '' } }))
+    try {
+      await api.post('/auth/reset', { token: f.token.trim(), nueva: f.nueva })
+      // Vuelve al login con el DNI prellenado, listo para entrar con la nueva clave.
+      set((s) => ({ authMode: 'login', login: { ...emptyLogin(), dni: s.forgot.dni }, forgot: emptyForgot() }))
+      get().showToast('Contraseña restablecida. Ya puedes iniciar sesión.', 'ok')
+    } catch (e) {
+      set((s) => ({ forgot: { ...s.forgot, loading: false, error: errMsg(e) } }))
+    }
+  },
+
   // ---------- CU-03 token ----------
   setShare: (k, v) => set((s) => ({ share: { ...s.share, [k]: v } })),
   generarToken: async () => {
@@ -482,7 +582,12 @@ export const useStore = create<Store>((set, get) => ({
     const raw = (get().emg.codeInput || '').toUpperCase().replace(/\s/g, '')
     void emergencyValidate(raw, false)
   },
-  resetEmergencia: () => set({ emg: emptyEmg(), emgVitals: null }),
+  resetEmergencia: () => set({ emg: emptyEmg(), emgVitals: null, emgPatient: null }),
+  emergencyFromCode: (code) => {
+    const raw = (code || '').toUpperCase().replace(/\s/g, '')
+    set({ screen: 'emergency', emg: { ...emptyEmg(), codeInput: raw }, emgVitals: null, emgPatient: null })
+    if (raw) void emergencyValidate(raw, false)
+  },
 
   // ---------- modal de evento ----------
   openEvent: (id) => set({ modalEvent: id }),
@@ -493,8 +598,18 @@ export const useStore = create<Store>((set, get) => ({
   selectMed: (id) => set((s) => ({ med: { ...s.med, selectedId: id } })),
   clearMed: () => set((s) => ({ med: { ...s.med, selectedId: null } })),
 
-  // ---------- perfil: notificaciones (solo cliente) ----------
-  toggleProfile: (k) => set((s) => ({ profile: { ...s.profile, [k]: !s.profile[k] } })),
+  // ---------- perfil: notificaciones (persistidas en el backend) ----------
+  toggleProfile: (k) => {
+    const prev = get().profile
+    const next = { ...prev, [k]: !prev[k] }
+    set({ profile: next }) // actualización optimista
+    void api
+      .post('/account/notifications', { email: next.notifEmail, sms: next.notifSMS, push: next.notifPush })
+      .catch((e) => {
+        set({ profile: prev }) // revertir si el guardado falla
+        get().showToast(errMsg(e), 'err')
+      })
+  },
 
   // ---------- perfil: MFA ----------
   openMfaModal: async () => {
@@ -544,6 +659,100 @@ export const useStore = create<Store>((set, get) => ({
       get().showToast('Contraseña actualizada correctamente.', 'ok')
     } catch (e) {
       set((s) => (s.pwModal ? { pwModal: { ...s.pwModal, loading: false, error: errMsg(e) } } : {}))
+    }
+  },
+
+  // ---------- baja de cuenta (autogestión) ----------
+  openDeactivate: () => set({ deactivateModal: { password: '', error: '', loading: false } }),
+  closeDeactivate: () => set({ deactivateModal: null }),
+  setDeactivatePw: (v) => set((s) => (s.deactivateModal ? { deactivateModal: { ...s.deactivateModal, password: v } } : {})),
+  submitDeactivate: async () => {
+    const m = get().deactivateModal
+    if (!m) return
+    if (!m.password) { set({ deactivateModal: { ...m, error: 'Ingresa tu contraseña para confirmar.' } }); return }
+    set({ deactivateModal: { ...m, loading: true, error: '' } })
+    try {
+      await api.post('/account/deactivate', { password: m.password })
+      // El servidor ya invalidó la sesión: limpiamos el estado local y volvemos al inicio.
+      set({
+        deactivateModal: null, session: null, screen: 'landing', login: emptyLogin(),
+        tokens: [], audit: [], sessions: [], recetas: [], pendingStudies: [], history: [], allUsers: [],
+        vitals: emptyVitals(), doc: emptyDoc(), share: { duration: 30, uses: 1, generated: null, error: '' },
+      })
+      get().showToast('Tu cuenta fue desactivada. Ya no podrás iniciar sesión.', 'info')
+    } catch (e) {
+      set((s) => (s.deactivateModal ? { deactivateModal: { ...s.deactivateModal, loading: false, error: errMsg(e) } } : {}))
+    }
+  },
+
+  // ---------- verificación de correo ----------
+  openVerifyEmail: async () => {
+    set({ verifyEmailModal: { code: '', demoCode: '', info: '', error: '', loading: true } })
+    try {
+      const r = await api.post<{ ok: boolean; yaVerificado?: boolean; message?: string; demoCode?: string }>('/account/verify-email/request')
+      if (r.yaVerificado) {
+        set({ verifyEmailModal: null })
+        get().showToast('Tu correo ya está verificado.', 'info')
+        return
+      }
+      set((s) => (s.verifyEmailModal ? { verifyEmailModal: { ...s.verifyEmailModal, loading: false, info: r.message || '', demoCode: r.demoCode || '' } } : {}))
+    } catch (e) {
+      set({ verifyEmailModal: null })
+      get().showToast(errMsg(e), 'err')
+    }
+  },
+  closeVerifyEmail: () => set({ verifyEmailModal: null }),
+  setVerifyEmailCode: (v) => set((s) => (s.verifyEmailModal ? { verifyEmailModal: { ...s.verifyEmailModal, code: v.replace(/\D/g, '').slice(0, 6), error: '' } } : {})),
+  submitVerifyEmail: async () => {
+    const m = get().verifyEmailModal
+    if (!m) return
+    if (!/^\d{6}$/.test(m.code)) { set({ verifyEmailModal: { ...m, error: 'Ingresa el código de 6 dígitos.' } }); return }
+    set({ verifyEmailModal: { ...m, loading: true, error: '' } })
+    try {
+      const user = await api.post<Account>('/account/verify-email/confirm', { code: m.code })
+      set({ session: user, verifyEmailModal: null })
+      get().showToast('Correo verificado correctamente.', 'ok')
+    } catch (e) {
+      set((s) => (s.verifyEmailModal ? { verifyEmailModal: { ...s.verifyEmailModal, loading: false, error: errMsg(e) } } : {}))
+    }
+  },
+
+  // ---------- administración (revocar tokens, habilitar/deshabilitar usuarios) ----------
+  revokeAdminToken: async (code) => {
+    try {
+      await api.post(`/admin/tokens/${code}/revoke`)
+      const [tokens, audit] = await Promise.all([api.get<Token[]>('/admin/tokens'), api.get<AuditEntry[]>('/admin/audit')])
+      set({ tokens, audit })
+      get().showToast('Token revocado por administración.', 'err')
+    } catch (e) {
+      get().showToast(errMsg(e), 'err')
+    }
+  },
+  toggleUserActive: async (dni) => {
+    try {
+      const updated = await api.post<Account>(`/admin/users/${dni}/toggle-active`)
+      const [allUsers, audit] = await Promise.all([api.get<Account[]>('/admin/users'), api.get<AuditEntry[]>('/admin/audit')])
+      set({ allUsers, audit })
+      get().showToast(updated.activo ? 'Usuario reactivado.' : 'Usuario desactivado.', updated.activo ? 'ok' : 'info')
+    } catch (e) {
+      get().showToast(errMsg(e), 'err')
+    }
+  },
+  auditCheck: null,
+  verifyAudit: async () => {
+    try {
+      const res = await api.get<AuditCheck>('/admin/audit/verify')
+      // La verificación queda auditada: refrescamos la lista para que aparezca.
+      const audit = await api.get<AuditEntry[]>('/admin/audit')
+      set({ auditCheck: res, audit })
+      get().showToast(
+        res.ok
+          ? `Auditoría íntegra: ${res.verificadas} entradas verificadas.`
+          : `¡Integridad ROTA en la entrada ${res.rotaEnId}!`,
+        res.ok ? 'ok' : 'err',
+      )
+    } catch (e) {
+      get().showToast(errMsg(e), 'err')
     }
   },
 
@@ -639,8 +848,8 @@ async function scanDemoCode(): Promise<void> {
 
 async function emergencyValidate(code: string, fromScan: boolean): Promise<void> {
   try {
-    const res = await api.post<{ vitals: Vitals }>('/emergency/validate', { code })
-    useStore.setState((s) => ({ emg: { ...s.emg, scanning: false, loaded: true, error: '' }, emgVitals: res.vitals }))
+    const res = await api.post<{ paciente: EmgPatient; vitals: Vitals }>('/emergency/validate', { code })
+    useStore.setState((s) => ({ emg: { ...s.emg, scanning: false, loaded: true, error: '' }, emgVitals: res.vitals, emgPatient: res.paciente }))
   } catch (e) {
     useStore.setState((s) => ({ emg: { ...s.emg, scanning: false, error: fromScan ? errMsg(e) : 'Código de emergencia inválido. No se muestra información del paciente.' } }))
   }

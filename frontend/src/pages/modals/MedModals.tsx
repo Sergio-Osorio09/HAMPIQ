@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Box } from '@/components/Box'
 import { s } from '@/lib/style'
+import { useModalA11y } from '@/lib/useModalA11y'
 import { useStore } from '@/store/useStore'
 import { MEDICINES } from '@/services/seed'
 
@@ -13,9 +14,10 @@ const SUBMIT = 'border:none;background:#0d7d74;color:#fff;font-size:14px;font-we
 const ERR = 'background:#fdeaec;border:1px solid #f5c9ce;color:#c0202f;font-size:13px;padding:10px 13px;border-radius:9px;margin-top:8px;'
 
 function Shell({ icon, title, onClose, children, footer }: { icon: string; title: string; onClose: () => void; children: ReactNode; footer: ReactNode }) {
+  const dialogRef = useModalA11y(true, onClose)
   return (
     <div onClick={onClose} style={s('position:fixed;inset:0;z-index:85;background:rgba(15,33,31,.55);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:30px;')}>
-      <div onClick={(e) => e.stopPropagation()} style={s('width:100%;max-width:520px;background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 40px 90px -30px rgba(0,0,0,.5);animation:hq-pop .3s ease both;')}>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} style={s('width:100%;max-width:520px;background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 40px 90px -30px rgba(0,0,0,.5);animation:hq-pop .3s ease both;')}>
         <div style={s('padding:22px 26px;border-bottom:1px solid #eaeeed;display:flex;align-items:center;justify-content:space-between;')}>
           <div style={s('display:flex;align-items:center;gap:11px;')}><span style={s('width:38px;height:38px;border-radius:11px;background:#e7f3f1;display:flex;align-items:center;justify-content:center;font-size:18px;')}>{icon}</span><h2 style={s('font-size:18px;font-weight:800;margin:0;')}>{title}</h2></div>
           <button onClick={onClose} aria-label="Cerrar" style={s('width:34px;height:34px;border-radius:10px;border:1px solid #e6eeed;background:#fff;color:#516160;font-size:16px;cursor:pointer;')}>✕</button>

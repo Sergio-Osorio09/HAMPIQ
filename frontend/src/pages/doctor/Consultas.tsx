@@ -15,7 +15,7 @@ export function DoctorConsultas() {
       <h1 style={s('font-size:30px;font-weight:800;letter-spacing:-.025em;margin:0 0 6px;')}>Mis consultas</h1>
       <p style={s('font-size:14.5px;color:#516160;margin:0 0 24px;')}>Accesos a historiales realizados mediante token. Cada uno queda auditado de forma inmutable.</p>
 
-      <div style={s('display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px;')}>
+      <div className="hq-grid" style={s('display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px;')}>
         <div style={s(STAT)}><div style={s('font-size:12.5px;color:#516160;margin-bottom:8px;')}>Consultas realizadas</div><div style={s('font-size:28px;font-weight:800;color:#1d4ed8;')}>{medStats.total}</div></div>
         <div style={s(STAT)}><div style={s('font-size:12.5px;color:#516160;margin-bottom:8px;')}>Pacientes atendidos</div><div style={s('font-size:28px;font-weight:800;')}>{medStats.pacientes}</div></div>
         <div style={s(STAT)}><div style={s('font-size:12.5px;color:#516160;margin-bottom:8px;')}>Último acceso</div><div style={s('font-size:20px;font-weight:800;margin-top:5px;')}>{medStats.ultimo}</div></div>
@@ -29,7 +29,7 @@ export function DoctorConsultas() {
               <div style={s('flex:1;')}><div style={s('font-size:15.5px;font-weight:700;')}>{a.paciente}</div><div style={s("font-size:12.5px;color:#8a9a98;font-family:'JetBrains Mono',monospace;")}>DNI {a.dni}</div></div>
               <span style={s('font-size:11.5px;font-weight:700;background:#eaf2ff;color:#1d4ed8;padding:5px 11px;border-radius:8px;')}>{a.accesoTipo}</span>
             </div>
-            <div style={s(GRID4 + 'padding-top:14px;border-top:1px solid #f0f3f2;')}>
+            <div className="hq-grid-2" style={s(GRID4 + 'padding-top:14px;border-top:1px solid #f0f3f2;')}>
               <div><div style={s('font-size:11px;color:#8a9a98;margin-bottom:3px;')}>Token</div><div style={s("font-size:13px;font-weight:700;font-family:'JetBrains Mono',monospace;")}>{a.ref}</div></div>
               <div><div style={s('font-size:11px;color:#8a9a98;margin-bottom:3px;')}>Secciones vistas</div><div style={s('font-size:13px;font-weight:600;')}>{a.secciones}</div></div>
               <div><div style={s('font-size:11px;color:#8a9a98;margin-bottom:3px;')}>Duración</div><div style={s('font-size:13px;font-weight:600;')}>{a.duracion}</div></div>

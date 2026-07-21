@@ -1,19 +1,25 @@
 import { Box } from '@/components/Box'
 import { s } from '@/lib/style'
+import { useIsMobile } from '@/lib/useMediaQuery'
 import { useStore } from '@/store/useStore'
 
 const FIELD = 'width:100%;border:1.5px solid #d4e0de;border-radius:10px;padding:13px 14px;font-size:15px;background:#fff;'
 const FOCUS = 'border-color:#0d7d74;box-shadow:0 0 0 3px #0d7d7422;'
 
 export function Auth() {
-  const { authMode, reg, login, setReg, validarDni, crearCuenta, setLogin, doLogin, goHome, submitMfaLogin, cancelMfaLogin } = useStore()
+  const {
+    authMode, reg, login, forgot, setReg, validarDni, crearCuenta, setLogin, doLogin, goHome,
+    submitMfaLogin, cancelMfaLogin, goForgot, setForgot, solicitarReset, restablecerPassword,
+  } = useStore()
+  const isMobile = useIsMobile()
   const isRegister = authMode === 'register'
+  const isForgot = authMode === 'forgot'
   const mfaStep = authMode === 'login' && !!login.mfaChallenge
   const isLogin = authMode === 'login' && !mfaStep
 
   return (
     <div style={s('min-height:100vh;display:flex;')}>
-      <div style={s('flex:1;background:linear-gradient(160deg,#0f211f,#0a3b37);color:#fff;padding:48px 56px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;max-width:46%;')}>
+      <div style={s(`flex:1;background:linear-gradient(160deg,#0f211f,#0a3b37);color:#fff;padding:48px 56px;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;max-width:46%;${isMobile ? 'display:none;' : 'display:flex;'}`)}>
         <div style={s('position:absolute;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,#0d7d7455,transparent 70%);top:-120px;right:-120px;')} />
         <button onClick={goHome} style={s('display:flex;align-items:center;gap:10px;background:transparent;border:none;cursor:pointer;align-self:flex-start;z-index:1;')}>
           <div style={s('width:34px;height:34px;border-radius:10px;background:linear-gradient(150deg,#0d7d74,#0a5c55);display:flex;align-items:center;justify-content:center;position:relative;')}>
@@ -34,8 +40,16 @@ export function Auth() {
         <div style={s('z-index:1;font-size:12px;color:#6f9b96;')}>Universidad Nacional Mayor de San Marcos · Hampiq v1.0</div>
       </div>
 
-      <div className="hq-scroll" style={s('flex:1;display:flex;align-items:center;justify-content:center;padding:40px;overflow-y:auto;')}>
+      <div className="hq-scroll" style={s(`flex:1;display:flex;align-items:center;justify-content:center;overflow-y:auto;${isMobile ? 'padding:24px 18px;' : 'padding:40px;'}`)}>
         <div style={s('width:100%;max-width:420px;animation:hq-fade .4s ease both;')}>
+          {isMobile && (
+            <button onClick={goHome} style={s('display:flex;align-items:center;gap:9px;background:transparent;border:none;cursor:pointer;padding:0;margin-bottom:22px;')}>
+              <span style={s('width:30px;height:30px;border-radius:9px;background:linear-gradient(150deg,#0d7d74,#0a5c55);display:flex;align-items:center;justify-content:center;position:relative;flex:none;')}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 3v18M3 12h18" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" /></svg>
+              </span>
+              <span style={s('font-size:17px;font-weight:800;color:#0f211f;')}>Hampiq</span>
+            </button>
+          )}
 
           {isRegister && (
             <div>
@@ -95,6 +109,9 @@ export function Auth() {
               <label style={s('display:block;font-size:13px;font-weight:600;margin-bottom:7px;')}>Contraseña</label>
               <Box as="input" data-testid="login-password" value={login.password} onChange={(e) => setLogin('password', e.target.value)} type="password" placeholder="••••••••" css={FIELD + 'margin-bottom:20px;'} focus={FOCUS} />
               <button data-testid="login-submit" onClick={doLogin} style={s('width:100%;border:none;background:#0d7d74;color:#fff;font-size:15.5px;font-weight:700;padding:14px;border-radius:11px;cursor:pointer;box-shadow:0 12px 24px -10px #0d7d74cc;')}>Ingresar</button>
+              <div style={s('text-align:right;margin-top:12px;')}>
+                <button data-testid="login-forgot" onClick={goForgot} style={s('border:none;background:transparent;color:#0d7d74;font-weight:600;cursor:pointer;font-size:13px;padding:0;')}>¿Olvidaste tu contraseña?</button>
+              </div>
 
               {login.error && (
                 <div style={s('background:#fdeaec;border:1px solid #f5c9ce;color:#c0202f;font-size:13px;font-weight:500;padding:11px 14px;border-radius:10px;margin-top:14px;display:flex;align-items:center;gap:8px;')}><span style={s('font-weight:700;')}>!</span><span data-testid="login-error">{login.error}</span></div>
@@ -108,6 +125,53 @@ export function Auth() {
               </div>
 
               <div style={s('text-align:center;margin-top:22px;font-size:14px;color:#516160;')}>¿No tienes cuenta? <button onClick={() => useStore.setState({ authMode: 'register' })} style={s('border:none;background:transparent;color:#0d7d74;font-weight:700;cursor:pointer;font-size:14px;')}>Crea una</button></div>
+            </div>
+          )}
+
+          {isForgot && (
+            <div data-testid="forgot-screen">
+              <h1 style={s('font-size:28px;font-weight:800;letter-spacing:-.02em;margin:0 0 6px;')}>Recuperar contraseña</h1>
+
+              {forgot.step === 'request' ? (
+                <div>
+                  <p style={s('font-size:14.5px;color:#516160;margin:0 0 26px;')}>Ingresa tu DNI y el correo registrado en tu cuenta. Te enviaremos un código para restablecer tu contraseña.</p>
+
+                  <label style={s('display:block;font-size:13px;font-weight:600;margin-bottom:7px;')}>DNI</label>
+                  <Box as="input" data-testid="forgot-dni" value={forgot.dni} onChange={(e) => setForgot('dni', e.target.value)} placeholder="8 dígitos" maxLength={8} inputMode="numeric"
+                    css="width:100%;border:1.5px solid #d4e0de;border-radius:10px;padding:13px 14px;font-size:15px;font-family:'JetBrains Mono',monospace;margin-bottom:14px;background:#fff;" focus={FOCUS} />
+                  <label style={s('display:block;font-size:13px;font-weight:600;margin-bottom:7px;')}>Correo registrado</label>
+                  <Box as="input" data-testid="forgot-correo" value={forgot.correo} onChange={(e) => setForgot('correo', e.target.value)} type="email" placeholder="tu@correo.com" css={FIELD + 'margin-bottom:20px;'} focus={FOCUS} />
+                  <button data-testid="forgot-submit" onClick={solicitarReset} disabled={forgot.loading} style={s('width:100%;border:none;background:#0d7d74;color:#fff;font-size:15.5px;font-weight:700;padding:14px;border-radius:11px;cursor:pointer;box-shadow:0 12px 24px -10px #0d7d74cc;')}>
+                    {forgot.loading ? 'Enviando…' : 'Enviar código'}
+                  </button>
+                </div>
+              ) : (
+                <div>
+                  <div data-testid="forgot-info" style={s('background:#e7f3f1;border:1px solid #c9e6e1;color:#0a5c55;font-size:13px;font-weight:500;padding:12px 15px;border-radius:10px;margin:0 0 18px;line-height:1.5;')}>{forgot.info}</div>
+                  {forgot.demoToken && (
+                    <div style={s('background:#fff7e8;border:1px solid #f3e2bf;border-radius:10px;padding:12px 15px;margin-bottom:18px;')}>
+                      <div style={s('font-size:11px;font-weight:700;color:#9a6700;letter-spacing:.06em;margin-bottom:5px;')}>MODO DEMO — CÓDIGO RECIBIDO “POR CORREO”</div>
+                      <div data-testid="forgot-demo-token" style={s("font-family:'JetBrains Mono',monospace;font-size:13.5px;font-weight:700;word-break:break-all;")}>{forgot.demoToken}</div>
+                    </div>
+                  )}
+                  <label style={s('display:block;font-size:13px;font-weight:600;margin-bottom:7px;')}>Código de restablecimiento</label>
+                  <Box as="input" data-testid="forgot-token" value={forgot.token} onChange={(e) => setForgot('token', e.target.value)} placeholder="Pega aquí el código"
+                    css="width:100%;border:1.5px solid #d4e0de;border-radius:10px;padding:13px 14px;font-size:14px;font-family:'JetBrains Mono',monospace;margin-bottom:14px;background:#fff;" focus={FOCUS} />
+                  <label style={s('display:block;font-size:13px;font-weight:600;margin-bottom:7px;')}>Nueva contraseña</label>
+                  <Box as="input" data-testid="forgot-nueva" value={forgot.nueva} onChange={(e) => setForgot('nueva', e.target.value)} type="password" placeholder="Mínimo 8 caracteres" css={FIELD + 'margin-bottom:14px;'} focus={FOCUS} />
+                  <label style={s('display:block;font-size:13px;font-weight:600;margin-bottom:7px;')}>Confirmar nueva contraseña</label>
+                  <Box as="input" data-testid="forgot-confirma" value={forgot.confirma} onChange={(e) => setForgot('confirma', e.target.value)} type="password" placeholder="Repite la contraseña" css={FIELD + 'margin-bottom:20px;'} focus={FOCUS} />
+                  <button data-testid="forgot-reset" onClick={restablecerPassword} disabled={forgot.loading} style={s('width:100%;border:none;background:#0d7d74;color:#fff;font-size:15.5px;font-weight:700;padding:14px;border-radius:11px;cursor:pointer;box-shadow:0 12px 24px -10px #0d7d74cc;')}>
+                    {forgot.loading ? 'Restableciendo…' : 'Restablecer contraseña'}
+                  </button>
+                </div>
+              )}
+
+              {forgot.error && (
+                <div style={s('background:#fdeaec;border:1px solid #f5c9ce;color:#c0202f;font-size:13px;font-weight:500;padding:11px 14px;border-radius:10px;margin-top:14px;display:flex;align-items:flex-start;gap:8px;')}><span style={s('font-weight:700;')}>!</span><span data-testid="forgot-error">{forgot.error}</span></div>
+              )}
+
+              <div style={s('text-align:center;margin-top:22px;font-size:14px;color:#516160;')}><button data-testid="forgot-back" onClick={() => useStore.setState({ authMode: 'login' })} style={s('border:none;background:transparent;color:#0d7d74;font-weight:700;cursor:pointer;font-size:14px;')}>← Volver a iniciar sesión</button></div>
             </div>
           )}
 
