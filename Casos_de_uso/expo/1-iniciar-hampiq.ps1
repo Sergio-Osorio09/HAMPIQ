@@ -4,14 +4,21 @@
 #
 #  Uso (desde PowerShell, en la carpeta del repo o donde sea):
 #     .\Casos_de_uso\expo\1-iniciar-hampiq.ps1              # solo local
-#     .\Casos_de_uso\expo\1-iniciar-hampiq.ps1 -Tunnel      # + link público (Cloudflare)
+#     .\Casos_de_uso\expo\1-iniciar-hampiq.ps1 -Lan         # + accesible en la RED LOCAL (otra laptop)
+#     .\Casos_de_uso\expo\1-iniciar-hampiq.ps1 -Tunnel      # + link público (Cloudflare) para VER la app
 #
-#  Abre una ventana por servicio (backend, frontend y —si -Tunnel— el túnel) para
-#  que veas los logs y el LINK público. Para detener todo: cierra esas ventanas
-#  (o ejecuta 3-detener-hampiq.ps1).
+#  -Lan     : expone el frontend a la red local (npm run dev --host) e imprime la URL
+#             http://TU-IP:5173 que la OTRA laptop usa para correr los tests (rápido y fiable).
+#  -Tunnel  : crea un link público https para MOSTRAR la app desde cualquier lado. Sirve para
+#             que la vean, pero NO es ideal para correr Selenium headless (la latencia del túnel
+#             gratuito hace lentas/inestables las esperas). Para tests desde otra PC, usa -Lan.
+#
+#  Abre una ventana por servicio para que veas los logs y el LINK. Para detener todo:
+#  cierra esas ventanas (o ejecuta 3-detener-hampiq.ps1).
 # ============================================================================
 param(
-    [switch]$Tunnel
+    [switch]$Tunnel,
+    [switch]$Lan
 )
 
 $ErrorActionPreference = "Stop"
@@ -50,11 +57,13 @@ Start-Process powershell -ArgumentList "-NoExit","-Command",$backendCmd | Out-Nu
 Write-Host "[1/3] Backend lanzado en su ventana." -ForegroundColor Green
 
 # --- 2) FRONTEND (ventana propia) ---
+# Con -Lan agregamos --host para que el dev server escuche en la IP de red (otra laptop).
+$devArgs = if ($Lan) { "npm run dev -- --host" } else { "npm run dev" }
 $frontendCmd = @"
 `$host.UI.RawUI.WindowTitle = 'HAMPIQ · FRONTEND (:5173)'
 Set-Location '$Frontend'
 Write-Host '>> Iniciando frontend en http://localhost:5173 ...' -ForegroundColor Green
-npm run dev
+$devArgs
 "@
 Start-Process powershell -ArgumentList "-NoExit","-Command",$frontendCmd | Out-Null
 Write-Host "[2/3] Frontend lanzado en su ventana." -ForegroundColor Green
@@ -92,9 +101,19 @@ if ($ok) {
     Write-Host "==================================================================" -ForegroundColor Green
     Write-Host " LISTO. HAMPIQ esta corriendo:" -ForegroundColor Green
     Write-Host "   Local:  http://localhost:5173" -ForegroundColor Green
-    if ($Tunnel) { Write-Host "   Link publico: ver la ventana 'TUNEL PUBLICO' (https://...trycloudflare.com)" -ForegroundColor Yellow }
+    if ($Lan) {
+        $ip = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+               Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } |
+               Sort-Object InterfaceIndex | Select-Object -First 1).IPAddress
+        if ($ip) {
+            Write-Host "   Red local (otra laptop): http://$ip`:5173" -ForegroundColor Yellow
+            Write-Host "     -> en la OTRA laptop corre los tests apuntando ahi:" -ForegroundColor Cyan
+            Write-Host "        .\Casos_de_uso\expo\2-correr-tests-demo.ps1 -BaseUrl http://$ip`:5173" -ForegroundColor White
+        }
+    }
+    if ($Tunnel) { Write-Host "   Link publico (para VER la app): ver la ventana 'TUNEL PUBLICO' (https://...trycloudflare.com)" -ForegroundColor Yellow }
     Write-Host "==================================================================" -ForegroundColor Green
-    Write-Host " Para el demo de Selenium, ahora corre:" -ForegroundColor Cyan
+    Write-Host " Para el demo de Selenium en ESTA PC, ahora corre:" -ForegroundColor Cyan
     Write-Host "   .\Casos_de_uso\expo\2-correr-tests-demo.ps1" -ForegroundColor White
 } else {
     Write-Host "AVISO: los servicios aun no responden. Revisa las ventanas BACKEND/FRONTEND por si hubo error." -ForegroundColor Yellow

@@ -33,5 +33,13 @@ public abstract class TestBase
         var baseUrl = Environment.GetEnvironmentVariable("HAMPIQ_BASE_URL");
         if (!string.IsNullOrWhiteSpace(baseUrl))
             Settings.BaseUrl = baseUrl;
+
+        // Permite ampliar el timeout de las esperas explícitas sin editar appsettings.json.
+        // Útil cuando la app se sirve por un enlace público (túnel): el servidor de
+        // desarrollo de Vite tarda más en cargar sus módulos a través de la red.
+        // Ej.: HAMPIQ_WAIT_TIMEOUT=45
+        var waitTimeout = Environment.GetEnvironmentVariable("HAMPIQ_WAIT_TIMEOUT");
+        if (int.TryParse(waitTimeout, out var seconds) && seconds > 0)
+            Settings.WaitTimeoutSeconds = seconds;
     }
 }

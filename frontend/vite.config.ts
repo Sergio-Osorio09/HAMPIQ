@@ -28,6 +28,11 @@ export default defineConfig({
     },
   },
   preview: {
+    // Igual que en `server`: permite servir el build de producción por un túnel de
+    // Cloudflare. El build empaquetado (pocos archivos) es rápido y fiable a través
+    // del túnel, a diferencia del dev server (que sirve cientos de módulos sueltos).
+    //   npm run build && npm run preview   +   cloudflared tunnel --url http://localhost:4173
+    allowedHosts: ['.trycloudflare.com'],
     proxy: {
       '/api': { target: API_TARGET, changeOrigin: true },
     },

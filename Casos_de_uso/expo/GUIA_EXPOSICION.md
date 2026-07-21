@@ -13,6 +13,45 @@
 
 ---
 
+## 0.5. Correr los tests desde OTRA laptop (tu escenario) — ¿hace falta Docker?
+
+**No hace falta Docker.** Docker sirve para empaquetar/desplegar la app; no facilita en nada "testear desde otra laptop por un enlace". Lo que habilita eso es la **red**, no Docker. Montar Docker hoy solo agrega riesgo y tiempo.
+
+Tu plan (app en TU PC + otra laptop con Visual Studio corre los tests) **sí funciona**, y la forma **robusta** es por **red local (LAN)**, no por el túnel público:
+
+> **Hallazgo probado.** El túnel gratuito de Cloudflare es genial para que **una persona VEA la app** por el link (funciona perfecto). Pero para correr **Selenium headless** a través del túnel, la latencia del túnel gratuito hace que las esperas se vuelvan lentas/inestables (probado: contra el túnel las pruebas se van al límite de tiempo; contra la red local pasan 6/6 en ~35 s). Además, por el túnel hay que servir el **build de producción** (`npm run build`), no el dev server. Conclusión: **para los tests usa la red local; el túnel, solo para mostrar la app.**
+
+### La forma recomendada (misma WiFi que la otra laptop)
+
+1. **En TU PC**, levanta HAMPIQ expuesto a la red local:
+   ```powershell
+   .\Casos_de_uso\expo\1-iniciar-hampiq.ps1 -Lan
+   ```
+   Al final imprime algo como: `Red local (otra laptop): http://192.168.X.Y:5173`. **Anota esa IP.**
+
+2. **En la OTRA laptop** (la que tiene Visual Studio + .NET + Chrome), con una copia del repo, corre los tests apuntando a tu PC:
+   ```powershell
+   .\Casos_de_uso\expo\2-correr-tests-demo.ps1 -BaseUrl http://192.168.X.Y:5173
+   ```
+   (o en Visual Studio: define la variable de entorno `HAMPIQ_BASE_URL=http://192.168.X.Y:5173` y ejecuta el Explorador de pruebas). El Chrome de la otra laptop maneja la app servida desde tu PC. Rápido y fiable porque la LAN se comporta como localhost.
+
+   > Requisitos: ambas laptops en la **misma red**; el **firewall de Windows** de tu PC debe permitir el puerto 5173 (la 1ª vez Windows preguntará: acepta "Redes privadas"). Si la red del aula aísla los equipos entre sí (algunas WiFi de invitados lo hacen), usa un hotspot desde tu celular para conectar ambas laptops.
+
+### Si NO comparten red (usar el link igual)
+
+Si de verdad necesitas el enlace público para los tests, sirve el **build** (no el dev server) y amplía el timeout:
+```powershell
+# En TU PC:
+cd frontend ; npm run build ; npm run preview -- --host --port 4173      # sirve el build
+cloudflared tunnel --url http://127.0.0.1:4173                            # da la URL publica
+# En la OTRA laptop (timeout amplio por la latencia del tunel):
+$env:HAMPIQ_WAIT_TIMEOUT = "60"
+.\Casos_de_uso\expo\2-correr-tests-demo.ps1 -BaseUrl https://TU-URL.trycloudflare.com
+```
+Aun así puede ir lento/inestable con el túnel gratuito: es el plan de último recurso. **Prefiere la LAN.**
+
+---
+
 ## 1. Requisitos (verifícalos ANTES, no en el aula)
 
 En la máquina que va a **correr los tests** (tu laptop):
